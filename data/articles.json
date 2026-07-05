@@ -1,11 +1,17 @@
 {
-  "edition": 292,
+  "edition": 293,
   "sessionId": "2026-07-05",
   "sessionStartedAt": "2026-07-05T00:00:00.000Z",
   "sessionExpiresAt": "2026-07-06T00:00:00.000Z",
   "timezone": "UTC",
   "source": "seed-fallback",
-  "lastRefreshed": "2026-07-05T02:03:43.447Z",
+  "lastRefreshed": "2026-07-05T03:35:45.065Z",
+  "editionWindow": {
+    "startIso": "2026-07-05T00:00:00.000Z",
+    "endIso": "2026-07-05T03:35:45.065Z",
+    "maxAgeHours": 24,
+    "windowMode": "session"
+  },
   "articles": [
     {
       "headline": "OpenAI Unveils GPT-5.6 Family: Sol, Terra & Luna",
@@ -20,7 +26,8 @@
       "xLinkType": "post",
       "impressions": 11936100,
       "tweetId": "2070555272230384038",
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "id": 0,
       "isHero": true
     },
@@ -36,7 +43,8 @@
       "category": "MODELS",
       "xLinkType": "post",
       "impressions": 9423300,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "MODELS-seed-1",
       "id": 1,
       "isHero": false
@@ -54,7 +62,8 @@
       "xLinkType": "post",
       "impressions": 8490600,
       "tweetId": "1868045124028268983",
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "id": 2,
       "isHero": false
     },
@@ -70,7 +79,8 @@
       "category": "MODELS",
       "xLinkType": "post",
       "impressions": 7446150,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "MODELS-seed-2",
       "id": 3,
       "isHero": false
@@ -87,7 +97,8 @@
       "category": "MODELS",
       "xLinkType": "post",
       "impressions": 6669300,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "MODELS-seed-4",
       "id": 4,
       "isHero": false
@@ -105,7 +116,8 @@
       "xLinkType": "post",
       "impressions": 6480900,
       "tweetId": "2069468693017268244",
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "id": 5,
       "isHero": false
     },
@@ -122,7 +134,8 @@
       "xLinkType": "post",
       "impressions": 5438250,
       "tweetId": "2039768512894505086",
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "id": 6,
       "isHero": false
     },
@@ -138,7 +151,8 @@
       "category": "TOOLS",
       "xLinkType": "post",
       "impressions": 4757100,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "TOOLS-seed-2",
       "id": 7,
       "isHero": false
@@ -155,7 +169,8 @@
       "category": "TOOLS",
       "xLinkType": "post",
       "impressions": 4040550,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "TOOLS-seed-4",
       "id": 8,
       "isHero": false
@@ -172,7 +187,8 @@
       "category": "TOOLS",
       "xLinkType": "post",
       "impressions": 3887250,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "TOOLS-seed-3",
       "id": 9,
       "isHero": false
@@ -189,7 +205,8 @@
       "category": "RESEARCH",
       "xLinkType": "post",
       "impressions": 4185900,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "RESEARCH-seed-2",
       "id": 10,
       "isHero": false
@@ -207,7 +224,8 @@
       "xLinkType": "post",
       "impressions": 2994300,
       "tweetId": "2069720365442719867",
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "id": 11,
       "isHero": false
     },
@@ -223,7 +241,8 @@
       "category": "RESEARCH",
       "xLinkType": "post",
       "impressions": 2842650,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "RESEARCH-seed-3",
       "id": 12,
       "isHero": false
@@ -240,7 +259,8 @@
       "category": "RESEARCH",
       "xLinkType": "post",
       "impressions": 2645550,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "RESEARCH-seed-1",
       "id": 13,
       "isHero": false
@@ -257,7 +277,8 @@
       "category": "RESEARCH",
       "xLinkType": "post",
       "impressions": 2421150,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "RESEARCH-seed-4",
       "id": 14,
       "isHero": false
@@ -274,7 +295,8 @@
       "category": "AGENTS",
       "xLinkType": "post",
       "impressions": 4327800,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "AGENTS-seed-1",
       "id": 15,
       "isHero": false
@@ -291,7 +313,8 @@
       "category": "AGENTS",
       "xLinkType": "post",
       "impressions": 2916000,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "AGENTS-seed-2",
       "id": 16,
       "isHero": false
@@ -309,7 +332,8 @@
       "xLinkType": "post",
       "impressions": 2287800,
       "tweetId": "2070610321278988385",
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "id": 17,
       "isHero": false
     },
@@ -325,7 +349,8 @@
       "category": "AGENTS",
       "xLinkType": "post",
       "impressions": 2113200,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "AGENTS-seed-3",
       "id": 18,
       "isHero": false
@@ -342,7 +367,8 @@
       "category": "AGENTS",
       "xLinkType": "post",
       "impressions": 2062950,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "AGENTS-seed-4",
       "id": 19,
       "isHero": false
@@ -359,7 +385,8 @@
       "category": "COMMUNITY",
       "xLinkType": "post",
       "impressions": 4131450,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "COMMUNITY-seed-3",
       "id": 20,
       "isHero": false
@@ -376,7 +403,8 @@
       "category": "COMMUNITY",
       "xLinkType": "post",
       "impressions": 2886000,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "COMMUNITY-seed-1",
       "id": 21,
       "isHero": false
@@ -393,7 +421,8 @@
       "category": "COMMUNITY",
       "xLinkType": "post",
       "impressions": 2120850,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "COMMUNITY-seed-2",
       "id": 22,
       "isHero": false
@@ -410,7 +439,8 @@
       "category": "COMMUNITY",
       "xLinkType": "post",
       "impressions": 1853400,
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "tweetId": "COMMUNITY-seed-4",
       "id": 23,
       "isHero": false
@@ -428,7 +458,8 @@
       "xLinkType": "post",
       "impressions": 1684050,
       "tweetId": "2070857558886351096",
-      "fetchedAt": "2026-07-05T02:03:43.458Z",
+      "publishedAt": "2026-07-05T03:35:45.065Z",
+      "fetchedAt": "2026-07-05T03:35:45.065Z",
       "id": 24,
       "isHero": false
     }

@@ -1,5 +1,7 @@
 {
   "articlesPerCategory": 5,
+  "maxAgeHours": 24,
+  "windowMode": "session",
   "categories": {
     "MODELS": {
       "query": "(GPT OR Claude OR Gemini OR Llama OR Grok OR \"frontier model\" OR LLM) lang:en -is:retweet -is:reply min_faves:50",

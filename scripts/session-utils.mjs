@@ -1,9 +1,24 @@
 #!/usr/bin/env node
 
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const CONFIG_PATH = join(__dirname, '..', 'data', 'category-queries.json');
+
 const DEFAULT_TIMEZONE = 'UTC';
 
 export function getLoopTimezone() {
   return process.env.LOOP_TIMEZONE || DEFAULT_TIMEZONE;
+}
+
+export function loadWindowConfig() {
+  const config = JSON.parse(readFileSync(CONFIG_PATH, 'utf8'));
+  return {
+    maxAgeHours: config.maxAgeHours ?? 24,
+    windowMode: config.windowMode ?? 'session',
+  };
 }
 
 export function sessionIdForDate(date = new Date(), timeZone = getLoopTimezone()) {
@@ -58,6 +73,51 @@ export function getSessionMeta(date = new Date(), timeZone = getLoopTimezone()) 
     sessionExpiresAt: sessionExpiresAt.toISOString(),
     timezone: timeZone,
   };
+}
+
+export function getEditionWindow(date = new Date(), timeZone = getLoopTimezone()) {
+  const { maxAgeHours, windowMode } = loadWindowConfig();
+  const sessionMeta = getSessionMeta(date, timeZone);
+
+  if (windowMode === 'rolling') {
+    const end = date;
+    const start = new Date(date.getTime() - maxAgeHours * 60 * 60 * 1000);
+    return {
+      startIso: start.toISOString(),
+      endIso: end.toISOString(),
+      maxAgeHours,
+      windowMode,
+      sessionMeta,
+    };
+  }
+
+  const start = new Date(sessionMeta.sessionStartedAt);
+  const sessionEnd = new Date(sessionMeta.sessionExpiresAt);
+  const effectiveEnd = date.getTime() < sessionEnd.getTime() ? date : sessionEnd;
+
+  return {
+    startIso: start.toISOString(),
+    endIso: effectiveEnd.toISOString(),
+    maxAgeHours,
+    windowMode,
+    sessionMeta,
+  };
+}
+
+export function isWithinEditionWindow(publishedAt, window) {
+  if (!publishedAt || !window) {
+    return false;
+  }
+
+  const timestamp = new Date(publishedAt).getTime();
+  const start = new Date(window.startIso).getTime();
+  const end = new Date(window.endIso).getTime();
+
+  if (Number.isNaN(timestamp) || Number.isNaN(start) || Number.isNaN(end)) {
+    return false;
+  }
+
+  return timestamp >= start && timestamp <= end;
 }
 
 export function hoursAgoIso(hours, date = new Date()) {

@@ -9,7 +9,7 @@ metadata:
 
 # /loop — Daily X Edition
 
-Every 24 hours, publish a **new session** of Aether Daily: 25 articles (5 per category) sourced from X and ranked by impressions.
+Every 24 hours, publish a **new session** of Aether Daily: 25 articles (5 per category) sourced from X within the **last 24 hours**, ranked by impressions.
 
 ## When to Use
 
@@ -26,8 +26,8 @@ node scripts/refresh-articles.mjs --allow-fallback
 # Force rebuild even if today's session exists
 node scripts/refresh-articles.mjs --force --allow-fallback
 
-# Validate shape + links
-node scripts/verify-edition.mjs
+# Validate shape, freshness, and links
+node scripts/verify-edition.mjs --require-fresh
 node scripts/check-x-urls.mjs
 ```
 
@@ -37,55 +37,65 @@ Local midnight daemon:
 bash .cursor/skills/loop/scripts/run-loop.sh start
 ```
 
+## Freshness rule (24 hours)
+
+Articles must have `publishedAt` within the current edition window:
+
+- **Session mode** (default): `[sessionStartedAt, now]` for today's session
+- **Rolling mode**: `[now - maxAgeHours, now]` (configure in `data/category-queries.json`)
+
+Posts older than 24 hours are **excluded at fetch time** and **rejected by verification**. The pipeline never backfills stale posts to fill a category.
+
 ## What Each 24h Session Does
 
 1. Computes `sessionId` (YYYY-MM-DD in `LOOP_TIMEZONE`, default UTC)
 2. Skips if that session is already published (use `--force` to override)
 3. Archives the previous session to `data/sessions/{sessionId}.json`
-4. Searches X for each category in `data/category-queries.json`
-5. Ranks posts by `public_metrics.impression_count` (falls back to engagement score)
-6. Selects top **5 posts per category** (25 total), deduped by tweet and author
-7. Enriches headlines/subheadlines via `scripts/enrich-articles.mjs`
-8. Sets the hero to the highest-impression story globally
-9. Writes `data/articles.json` and appends to `loop/state.md`
+4. Searches X for each category with `start_time` / `end_time` window bounds
+5. Filters out tweets with `created_at` older than the edition window
+6. Ranks remaining posts by `public_metrics.impression_count`
+7. Selects top **5 posts per category** (25 total), deduped by tweet and author
+8. Stores `publishedAt` on every article (from X `created_at`)
+9. Enriches headlines/subheadlines via `scripts/enrich-articles.mjs`
+10. Sets the hero to the highest-impression story globally
+11. Writes `data/articles.json` and appends to `loop/state.md`
 
 ## Category Queries
 
 Configured in `data/category-queries.json`:
 
-- MODELS
-- TOOLS
-- RESEARCH
-- AGENTS
-- COMMUNITY
+- `maxAgeHours`: 24
+- `windowMode`: `session` or `rolling`
+- MODELS, TOOLS, RESEARCH, AGENTS, COMMUNITY
 
 ## Agent Workflow
 
 When `/loop` is invoked:
 
-1. Ensure `X_BEARER_TOKEN` is set for live X data (otherwise `--allow-fallback` uses `data/seed-articles.json`)
+1. Ensure `X_BEARER_TOKEN` is set for live X data (use `--allow-fallback` locally only)
 2. Run `node scripts/refresh-articles.mjs --force --allow-fallback`
-3. Run `node scripts/verify-edition.mjs` — must pass (25 articles, 5 per category, 1 hero)
-4. Run `node scripts/check-x-urls.mjs` when articles use live post URLs
-5. Confirm `sessionId` is today and `edition` incremented
-6. Commit `data/articles.json`, `data/sessions/*`, and `loop/state.md`
-7. Push so the PWA loads the new session on next visit
+3. Run `node scripts/verify-edition.mjs --require-fresh` — must pass
+4. Confirm every article has `publishedAt` within the edition window
+5. Confirm logs show stale posts filtered (e.g. `47 fetched → 12 within 24h → 5 selected`)
+6. Run `node scripts/check-x-urls.mjs` when articles use live post URLs
+7. Commit `data/articles.json`, `data/sessions/*`, and `loop/state.md`
+8. Push so the PWA loads the new session on next visit
 
 ## Verification
 
 ```bash
 node scripts/refresh-articles.mjs --force --allow-fallback
-node scripts/verify-edition.mjs
-node -e "const f=require('./data/articles.json'); console.log(f.sessionId, f.edition, f.source, f.articles.filter(a=>a.isHero)[0]?.headline)"
+node scripts/verify-edition.mjs --require-fresh
+node -e "const f=require('./data/articles.json'); console.log(f.sessionId, f.edition, f.source, f.articles.map(a=>a.publishedAt).slice(0,3))"
 ```
 
-Expected: today's `sessionId`, 25 articles, `source` of `x-api` or `seed-fallback`, exactly one hero.
+Expected: today's `sessionId`, 25 articles, all `publishedAt` within 24h, exactly one hero.
 
 ## Production Schedule
 
 GitHub Actions runs at **00:00 UTC** via `.github/workflows/daily-article-refresh.yml`.
 
-Set `X_BEARER_TOKEN` in GitHub repository secrets for live X search. Without it, the workflow falls back to seed data.
+Set `X_BEARER_TOKEN` in GitHub repository secrets. Production does **not** use `--allow-fallback`.
 
 ## User Experience
 
@@ -93,5 +103,6 @@ When a user opens Aether Daily after a new session:
 
 - Masthead shows the session date and edition number
 - A **NEW EDITION** badge appears on first visit each session
+- An **EDITION EXPIRED** banner shows after `sessionExpiresAt`
 - Category pages sort stories by impressions
-- Hero story is the highest-impression post of the day
+- Hero story is the highest-impression post from the last 24 hours
