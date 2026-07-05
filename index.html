@@ -144,6 +144,9 @@
                 <div id="new-edition-banner" class="hidden edition-banner mt-2 inline-block px-3 py-1 rounded-full bg-[#8b5e3c] text-[#e8d9c2] text-[10px] font-bold tracking-[2px]">
                     NEW EDITION
                 </div>
+                <div id="expired-edition-banner" class="hidden edition-banner mt-2 inline-block px-3 py-1 rounded-full border border-[#8b5e3c] text-[#c5b8a3] text-[10px] font-bold tracking-[2px]">
+                    EDITION EXPIRED — CHECK BACK FOR TODAY'S PAPER
+                </div>
             </div>
         </div>
     </div>
@@ -248,6 +251,27 @@
         let articles = [];
         let feedEdition = null;
         let feedSessionId = null;
+        let feedExpiresAt = null;
+
+        function isArticleFresh(article, feed) {
+            if (!article.publishedAt) {
+                return true;
+            }
+
+            const publishedAt = new Date(article.publishedAt).getTime();
+            if (Number.isNaN(publishedAt)) {
+                return true;
+            }
+
+            if (feed?.editionWindow?.startIso && feed?.editionWindow?.endIso) {
+                const start = new Date(feed.editionWindow.startIso).getTime();
+                const end = new Date(feed.editionWindow.endIso).getTime();
+                return publishedAt >= start && publishedAt <= end;
+            }
+
+            const maxAgeMs = (feed?.editionWindow?.maxAgeHours ?? 24) * 60 * 60 * 1000;
+            return Date.now() - publishedAt <= maxAgeMs;
+        }
 
         function formatEngagement(article) {
             const impressions = article.impressions ?? 0;
@@ -321,14 +345,21 @@
         function updateEditionUI(feed) {
             const editionLine = document.getElementById('edition-line');
             const banner = document.getElementById('new-edition-banner');
+            const expiredBanner = document.getElementById('expired-edition-banner');
 
             if (editionLine && feed.sessionId) {
                 editionLine.textContent = `EDITION ${feed.edition ?? '—'} • ${feed.articles?.length ?? 0} STORIES • SESSION ${feed.sessionId}`;
             }
 
+            if (expiredBanner) {
+                const expired = feed.sessionExpiresAt && Date.now() > new Date(feed.sessionExpiresAt).getTime();
+                expiredBanner.classList.toggle('hidden', !expired);
+            }
+
             if (banner && feed.sessionId) {
                 const lastSeen = localStorage.getItem('aetherLastSessionId');
-                if (lastSeen !== feed.sessionId) {
+                const expired = feed.sessionExpiresAt && Date.now() > new Date(feed.sessionExpiresAt).getTime();
+                if (!expired && lastSeen !== feed.sessionId) {
                     banner.classList.remove('hidden');
                     localStorage.setItem('aetherLastSessionId', feed.sessionId);
                 } else {
@@ -358,9 +389,11 @@
             }
 
             const feed = await response.json();
-            articles = feed.articles ?? [];
+            const allArticles = feed.articles ?? [];
+            articles = allArticles.filter((article) => isArticleFresh(article, feed));
             feedEdition = feed.edition ?? null;
             feedSessionId = feed.sessionId ?? null;
+            feedExpiresAt = feed.sessionExpiresAt ?? null;
             updateEditionUI(feed);
             renderHero();
         }

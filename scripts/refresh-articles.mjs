@@ -7,7 +7,7 @@ import { fetchEdition } from './fetch-x-edition.mjs';
 import { enrichArticles } from './enrich-articles.mjs';
 import { verifyEdition } from './verify-edition.mjs';
 import { archiveSession } from './archive-session.mjs';
-import { getSessionMeta } from './session-utils.mjs';
+import { getEditionWindow, getSessionMeta } from './session-utils.mjs';
 import { resolveArticleXLink } from './x-url-utils.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -16,10 +16,14 @@ const DATA_PATH = join(ROOT, 'data', 'articles.json');
 const STATE_PATH = join(ROOT, 'loop', 'state.md');
 
 function parseArgs(argv) {
+  const allowFallbackFlag = argv.includes('--allow-fallback');
+  const hasExplicitFallback = argv.some((arg) => arg === '--allow-fallback' || arg === '--no-fallback');
+
   return {
     force: argv.includes('--force'),
     dryRun: argv.includes('--dry-run'),
-    allowFallback: argv.includes('--allow-fallback') || !process.env.X_BEARER_TOKEN,
+    allowFallback: allowFallbackFlag || (!process.env.X_BEARER_TOKEN && !argv.includes('--no-fallback')),
+    requireFresh: !argv.includes('--no-require-fresh'),
   };
 }
 
@@ -54,9 +58,23 @@ function sanitizeArticles(articles) {
   });
 }
 
+function formatCategoryStats(stats) {
+  if (!stats?.length) {
+    return '';
+  }
+
+  return stats
+    .map(
+      (row) =>
+        `${row.category}: ${row.fetched} fetched → ${row.withinWindow} within 24h → ${row.selected} selected`
+    )
+    .join('; ');
+}
+
 export async function refreshArticles(options = {}) {
-  const { force = false, dryRun = false, allowFallback = false } = options;
+  const { force = false, dryRun = false, allowFallback = false, requireFresh = true } = options;
   const now = new Date();
+  const window = getEditionWindow(now);
   const sessionMeta = getSessionMeta(now);
   const feed = loadFeed();
 
@@ -66,10 +84,10 @@ export async function refreshArticles(options = {}) {
     return { changed: false, feed, message };
   }
 
-  let articles = [];
-  const editionResult = await fetchEdition({ allowFallback });
-  articles = editionResult.articles;
+  const editionResult = await fetchEdition({ allowFallback, now, window });
+  let articles = editionResult.articles;
   const source = editionResult.source;
+
   articles = enrichArticles(articles);
   articles = sanitizeArticles(articles);
 
@@ -84,15 +102,25 @@ export async function refreshArticles(options = {}) {
     ...sessionMeta,
     source,
     lastRefreshed: now.toISOString(),
+    editionWindow: {
+      startIso: window.startIso,
+      endIso: window.endIso,
+      maxAgeHours: window.maxAgeHours,
+      windowMode: window.windowMode,
+    },
     articles,
   };
 
-  const verification = verifyEdition(nextFeed);
+  const verification = verifyEdition(nextFeed, {
+    requireFresh,
+    window,
+  });
   if (!verification.ok) {
     throw new Error(`Edition verification failed: ${verification.errors.join('; ')}`);
   }
 
-  const message = `[${now.toISOString()}] Published session ${nextFeed.sessionId} edition ${nextFeed.edition}. Hero: "${hero.headline}" (${hero.impressions ?? 0} views, ${hero.category}).`;
+  const statsLine = formatCategoryStats(editionResult.stats);
+  const message = `[${now.toISOString()}] Published session ${nextFeed.sessionId} edition ${nextFeed.edition} (${source}). Hero: "${hero.headline}" (${hero.impressions ?? 0} views, ${hero.category}).${statsLine ? ` ${statsLine}.` : ''}`;
 
   if (!dryRun) {
     if (feed.sessionId && feed.sessionId !== nextFeed.sessionId && feed.articles?.length) {

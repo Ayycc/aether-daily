@@ -3,7 +3,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hoursAgoIso } from './session-utils.mjs';
+import { getEditionWindow, isWithinEditionWindow } from './session-utils.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -59,7 +59,7 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function searchRecent(query, token, startTime) {
+async function searchRecent(query, token, startTime, endTime) {
   const params = new URLSearchParams({
     query,
     max_results: '100',
@@ -70,6 +70,9 @@ async function searchRecent(query, token, startTime) {
 
   if (startTime) {
     params.set('start_time', startTime);
+  }
+  if (endTime) {
+    params.set('end_time', endTime);
   }
 
   const response = await fetch(`${SEARCH_BASE}?${params}`, {
@@ -88,11 +91,13 @@ function mapTweetToCandidate(tweet, users, category) {
   const author = users.get(tweet.author_id) ?? { name: 'X User', username: 'unknown' };
   const metrics = tweet.public_metrics ?? {};
   const text = cleanTweetText(tweet.text);
-  const createdAt = new Date(tweet.created_at);
+  const publishedAt = tweet.created_at;
+  const createdAt = new Date(publishedAt);
   const impressions = metrics.impression_count ?? tweetScore(metrics);
 
   return {
     tweetId: tweet.id,
+    publishedAt,
     headline: text.length > 90 ? `${text.slice(0, 87)}...` : text,
     subheadline: '',
     summary: text,
@@ -107,6 +112,21 @@ function mapTweetToCandidate(tweet, users, category) {
     isHero: false,
     fetchedAt: new Date().toISOString(),
   };
+}
+
+function filterFreshCandidates(candidates, window) {
+  const fresh = [];
+  let staleCount = 0;
+
+  for (const candidate of candidates) {
+    if (isWithinEditionWindow(candidate.publishedAt, window)) {
+      fresh.push(candidate);
+    } else {
+      staleCount += 1;
+    }
+  }
+
+  return { fresh, staleCount };
 }
 
 function pickTopCandidates(candidates, limit, usedTweetIds, usedAuthors) {
@@ -136,11 +156,27 @@ function pickTopCandidates(candidates, limit, usedTweetIds, usedAuthors) {
   return selected;
 }
 
-export async function fetchCategoryArticles(category, query, token, startTime, limit, usedTweetIds, usedAuthors) {
-  const payload = await searchRecent(query, token, startTime);
+export async function fetchCategoryArticles(
+  category,
+  query,
+  token,
+  window,
+  limit,
+  usedTweetIds,
+  usedAuthors
+) {
+  const payload = await searchRecent(query, token, window.startIso, window.endIso);
   const users = new Map((payload.includes?.users ?? []).map((user) => [user.id, user]));
   const candidates = (payload.data ?? []).map((tweet) => mapTweetToCandidate(tweet, users, category));
-  return pickTopCandidates(candidates, limit, usedTweetIds, usedAuthors);
+  const { fresh, staleCount } = filterFreshCandidates(candidates, window);
+  const selected = pickTopCandidates(fresh, limit, usedTweetIds, usedAuthors);
+
+  return {
+    selected,
+    fetched: candidates.length,
+    withinWindow: fresh.length,
+    staleCount,
+  };
 }
 
 export async function fetchEditionFromX(options = {}) {
@@ -149,34 +185,47 @@ export async function fetchEditionFromX(options = {}) {
     throw new Error('X_BEARER_TOKEN is required for live X edition fetch.');
   }
 
+  const now = options.now ?? new Date();
+  const window = options.window ?? getEditionWindow(now);
   const config = loadCategoryConfig();
   const perCategory = options.perCategory ?? config.articlesPerCategory ?? 5;
-  const startTime = options.startTime ?? hoursAgoIso(24);
   const usedTweetIds = new Set();
   const usedAuthors = new Set();
   const articles = [];
+  const stats = [];
   let slot = 0;
 
   for (const [category, meta] of Object.entries(config.categories)) {
-    const selected = await fetchCategoryArticles(
+    const result = await fetchCategoryArticles(
       category,
       meta.query,
       token,
-      startTime,
+      window,
       perCategory,
       usedTweetIds,
       usedAuthors
     );
 
-    if (selected.length < perCategory) {
-      console.warn(`[fetch-x-edition] Only found ${selected.length}/${perCategory} posts for ${category}.`);
+    stats.push({
+      category,
+      fetched: result.fetched,
+      withinWindow: result.withinWindow,
+      staleCount: result.staleCount,
+      selected: result.selected.length,
+    });
+
+    if (result.selected.length < perCategory) {
+      console.warn(
+        `[fetch-x-edition] ${category}: ${result.fetched} fetched → ${result.withinWindow} within 24h → ${result.selected.length}/${perCategory} selected.`
+      );
     }
 
-    for (const article of selected) {
+    for (const article of result.selected) {
+      const publishedDate = new Date(article.publishedAt);
       articles.push({
         ...article,
         id: slot,
-        timestamp: formatTimestamp(new Date(), slot),
+        timestamp: formatTimestamp(publishedDate, slot),
       });
       slot += 1;
     }
@@ -185,10 +234,10 @@ export async function fetchEditionFromX(options = {}) {
   }
 
   if (articles.length === 0) {
-    throw new Error('X API returned no articles for this edition.');
+    throw new Error('X API returned no articles within the 24-hour window.');
   }
 
-  return articles;
+  return { articles, stats, window };
 }
 
 function loadSeedArticles() {
@@ -205,13 +254,14 @@ function loadSeedArticles() {
   return [];
 }
 
-export function buildFallbackEdition(now = new Date()) {
+export function buildFallbackEdition(now = new Date(), window = getEditionWindow(now)) {
   const config = loadCategoryConfig();
   const perCategory = config.articlesPerCategory ?? 5;
   const seed = loadSeedArticles();
   const usedTweetIds = new Set();
   const articles = [];
   let slot = 0;
+  const publishedAt = now.toISOString();
 
   for (const category of Object.keys(config.categories)) {
     const usedAuthors = new Set();
@@ -219,10 +269,16 @@ export function buildFallbackEdition(now = new Date()) {
       .filter((article) => article.category === category)
       .map((article, index) => ({
         ...article,
+        publishedAt,
         impressions: article.impressions ?? (article.likes ?? 0) * 150,
         xLinkType: article.xLinkType ?? 'post',
         fetchedAt: now.toISOString(),
-        tweetId: article.tweetId ?? (article.xLinkType === 'post' ? article.xURL?.split('/').pop() : `${category}-seed-${index}`),
+        tweetId:
+          article.tweetId ??
+          (article.xLinkType === 'post'
+            ? article.xURL?.split('/').pop()
+            : `${category}-seed-${index}`),
+        timestamp: formatTimestamp(now, slot),
       }));
 
     const selected = pickTopCandidates(pool, perCategory, usedTweetIds, usedAuthors);
@@ -241,16 +297,18 @@ export function buildFallbackEdition(now = new Date()) {
     throw new Error('No seed articles available for fallback edition.');
   }
 
-  return articles;
+  return { articles, stats: [], window };
 }
 
 export async function fetchEdition(options = {}) {
   const allowFallback = options.allowFallback ?? false;
+  const now = options.now ?? new Date();
+  const window = options.window ?? getEditionWindow(now);
 
   if (process.env.X_BEARER_TOKEN) {
     try {
-      const articles = await fetchEditionFromX(options);
-      return { articles, source: 'x-api' };
+      const result = await fetchEditionFromX({ ...options, now, window });
+      return { ...result, source: 'x-api' };
     } catch (error) {
       if (!allowFallback) {
         throw error;
@@ -261,18 +319,31 @@ export async function fetchEdition(options = {}) {
     throw new Error('X_BEARER_TOKEN is required for live X edition fetch.');
   }
 
-  return {
-    articles: buildFallbackEdition(),
-    source: 'seed-fallback',
-  };
+  const fallback = buildFallbackEdition(now, window);
+  return { ...fallback, source: 'seed-fallback' };
 }
 
 const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 
 if (isDirectRun) {
   fetchEdition({ allowFallback: true })
-    .then(({ articles, source }) => {
-      console.log(JSON.stringify({ source, count: articles.length, sample: articles.slice(0, 2) }, null, 2));
+    .then(({ articles, source, stats, window }) => {
+      console.log(
+        JSON.stringify(
+          {
+            source,
+            window,
+            count: articles.length,
+            stats,
+            sample: articles.slice(0, 2).map((article) => ({
+              headline: article.headline,
+              publishedAt: article.publishedAt,
+            })),
+          },
+          null,
+          2
+        )
+      );
     })
     .catch((error) => {
       console.error(error);

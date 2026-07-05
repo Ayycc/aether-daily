@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCategoryConfig } from './fetch-x-edition.mjs';
-import { sessionIdForNow } from './session-utils.mjs';
+import { getEditionWindow, isWithinEditionWindow, sessionIdForNow } from './session-utils.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FEED_PATH = join(__dirname, '..', 'data', 'articles.json');
@@ -16,6 +16,8 @@ export function verifyEdition(feed, options = {}) {
   const categories = Object.keys(config.categories);
   const expectedTotal = categories.length * expectedPerCategory;
   const articles = feed.articles ?? [];
+  const referenceDate = feed.lastRefreshed ? new Date(feed.lastRefreshed) : new Date();
+  const window = options.window ?? getEditionWindow(referenceDate, feed.timezone);
 
   if (articles.length !== expectedTotal) {
     errors.push(`Expected ${expectedTotal} articles, found ${articles.length}.`);
@@ -43,6 +45,16 @@ export function verifyEdition(feed, options = {}) {
       errors.push(`Article ${article.id} must link to a post when source is x-api.`);
     }
 
+    if (options.requireFresh) {
+      if (!article.publishedAt) {
+        errors.push(`Article ${article.id} is missing publishedAt.`);
+      } else if (!isWithinEditionWindow(article.publishedAt, window)) {
+        errors.push(
+          `Article ${article.id} publishedAt ${article.publishedAt} is outside the ${window.maxAgeHours}h window (${window.startIso} – ${window.endIso}).`
+        );
+      }
+    }
+
     if (article.tweetId) {
       if (tweetIds.has(article.tweetId)) {
         errors.push(`Duplicate tweetId ${article.tweetId}.`);
@@ -58,6 +70,7 @@ export function verifyEdition(feed, options = {}) {
   return {
     ok: errors.length === 0,
     errors,
+    window,
   };
 }
 
@@ -65,7 +78,10 @@ const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === proces
 
 if (isDirectRun) {
   const feed = JSON.parse(readFileSync(FEED_PATH, 'utf8'));
-  const result = verifyEdition(feed, { requireTodaySession: process.argv.includes('--today') });
+  const result = verifyEdition(feed, {
+    requireTodaySession: process.argv.includes('--today'),
+    requireFresh: process.argv.includes('--require-fresh'),
+  });
   console.log(JSON.stringify(result, null, 2));
   process.exit(result.ok ? 0 : 1);
 }
