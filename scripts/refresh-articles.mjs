@@ -3,12 +3,13 @@
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchEdition } from './fetch-x-edition.mjs';
+import { fetchEdition, formatTimestamp } from './fetch-x-edition.mjs';
 import { enrichArticles } from './enrich-articles.mjs';
 import { verifyEdition } from './verify-edition.mjs';
 import { archiveSession } from './archive-session.mjs';
 import { getEditionWindow, getSessionMeta } from './session-utils.mjs';
 import { resolveArticleXLink } from './x-url-utils.mjs';
+import { resolvePublishedAt } from './tweet-date-utils.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -89,6 +90,15 @@ export async function refreshArticles(options = {}) {
   const source = editionResult.source;
 
   articles = enrichArticles(articles);
+  articles = articles.map((article, slot) => {
+    const publishedAt = resolvePublishedAt(article);
+    const publishedDate = publishedAt ? new Date(publishedAt) : null;
+    return {
+      ...article,
+      publishedAt,
+      timestamp: publishedDate ? formatTimestamp(publishedDate, slot) : article.timestamp,
+    };
+  });
   articles = sanitizeArticles(articles);
 
   const hero = pickHero(articles);

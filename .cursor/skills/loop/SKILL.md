@@ -44,7 +44,9 @@ Articles must have `publishedAt` within the current edition window:
 - **Session mode** (default): `[sessionStartedAt, now]` for today's session
 - **Rolling mode**: `[now - maxAgeHours, now]` (configure in `data/category-queries.json`)
 
-Posts older than 24 hours are **excluded at fetch time** and **rejected by verification**. The pipeline never backfills stale posts to fill a category.
+Posts older than 24 hours are **excluded at fetch time** and **rejected by verification**. Tweet post dates are derived from X `created_at` when available, or from the tweet ID snowflake timestamp — never stamped to "now".
+
+The pipeline never backfills stale posts to fill a category.
 
 ## What Each 24h Session Does
 
