@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadCategoryConfig } from './fetch-x-edition.mjs';
+import { sessionIdForNow } from './session-utils.mjs';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const FEED_PATH = join(__dirname, '..', 'data', 'articles.json');
+
+export function verifyEdition(feed, options = {}) {
+  const errors = [];
+  const config = loadCategoryConfig();
+  const expectedPerCategory = config.articlesPerCategory ?? 5;
+  const categories = Object.keys(config.categories);
+  const expectedTotal = categories.length * expectedPerCategory;
+  const articles = feed.articles ?? [];
+
+  if (articles.length !== expectedTotal) {
+    errors.push(`Expected ${expectedTotal} articles, found ${articles.length}.`);
+  }
+
+  const heroes = articles.filter((article) => article.isHero);
+  if (heroes.length !== 1) {
+    errors.push(`Expected exactly 1 hero, found ${heroes.length}.`);
+  }
+
+  for (const category of categories) {
+    const inCategory = articles.filter((article) => article.category === category);
+    if (inCategory.length !== expectedPerCategory) {
+      errors.push(`Category ${category} has ${inCategory.length}/${expectedPerCategory} articles.`);
+    }
+  }
+
+  const tweetIds = new Set();
+  for (const article of articles) {
+    if (!article.headline || !article.summary || !article.xURL) {
+      errors.push(`Article ${article.id} is missing required fields.`);
+    }
+
+    if (feed.source === 'x-api' && article.xLinkType !== 'post') {
+      errors.push(`Article ${article.id} must link to a post when source is x-api.`);
+    }
+
+    if (article.tweetId) {
+      if (tweetIds.has(article.tweetId)) {
+        errors.push(`Duplicate tweetId ${article.tweetId}.`);
+      }
+      tweetIds.add(article.tweetId);
+    }
+  }
+
+  if (options.requireTodaySession && feed.sessionId !== sessionIdForNow()) {
+    errors.push(`sessionId ${feed.sessionId} does not match today (${sessionIdForNow()}).`);
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors,
+  };
+}
+
+const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+
+if (isDirectRun) {
+  const feed = JSON.parse(readFileSync(FEED_PATH, 'utf8'));
+  const result = verifyEdition(feed, { requireTodaySession: process.argv.includes('--today') });
+  console.log(JSON.stringify(result, null, 2));
+  process.exit(result.ok ? 0 : 1);
+}

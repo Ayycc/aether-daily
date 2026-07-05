@@ -114,6 +114,15 @@
                 transform: translateY(0) rotateX(0);
             }
         }
+
+        .edition-banner {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
     </style>
 </head>
 <body class="ios-safe">
@@ -131,6 +140,10 @@
             
             <div class="mt-3 text-center">
                 <span id="current-date" class="font-semibold text-[#c5b8a3] text-sm tracking-[1.5px]"></span>
+                <div id="edition-line" class="mt-1 text-xs tracking-[2px] text-[#8b7f6e]"></div>
+                <div id="new-edition-banner" class="hidden edition-banner mt-2 inline-block px-3 py-1 rounded-full bg-[#8b5e3c] text-[#e8d9c2] text-[10px] font-bold tracking-[2px]">
+                    NEW EDITION
+                </div>
             </div>
         </div>
     </div>
@@ -234,6 +247,20 @@
 
         let articles = [];
         let feedEdition = null;
+        let feedSessionId = null;
+
+        function formatEngagement(article) {
+            const impressions = article.impressions ?? 0;
+            if (impressions >= 1000) {
+                return `${(impressions / 1000).toFixed(1)}k views`;
+            }
+            if (impressions > 0) {
+                return `${impressions.toLocaleString()} views`;
+            }
+            return article.likes >= 1000
+                ? `${(article.likes / 1000).toFixed(1)}k`
+                : article.likes.toLocaleString();
+        }
 
         function formatLikes(likes) {
             return likes >= 1000 ? `${(likes / 1000).toFixed(1)}k` : likes.toLocaleString();
@@ -262,7 +289,7 @@
                             </div>
                             <div class="absolute bottom-4 right-4 bg-black/70 text-[#e8d9c2] text-xs px-3 py-px rounded flex items-center gap-1.5 font-medium">
                                 <i class="fa-brands fa-x-twitter"></i>
-                                <span>${formatLikes(hero.likes)}</span>
+                                <span>${formatEngagement(hero)}</span>
                             </div>
                         </div>
 
@@ -291,8 +318,41 @@
             `;
         }
 
+        function updateEditionUI(feed) {
+            const editionLine = document.getElementById('edition-line');
+            const banner = document.getElementById('new-edition-banner');
+
+            if (editionLine && feed.sessionId) {
+                editionLine.textContent = `EDITION ${feed.edition ?? '—'} • ${feed.articles?.length ?? 0} STORIES • SESSION ${feed.sessionId}`;
+            }
+
+            if (banner && feed.sessionId) {
+                const lastSeen = localStorage.getItem('aetherLastSessionId');
+                if (lastSeen !== feed.sessionId) {
+                    banner.classList.remove('hidden');
+                    localStorage.setItem('aetherLastSessionId', feed.sessionId);
+                } else {
+                    banner.classList.add('hidden');
+                }
+            }
+
+            if (feed.sessionId) {
+                const sessionDate = new Date(`${feed.sessionId}T12:00:00`);
+                const dateEl = document.getElementById('current-date');
+                if (dateEl && !Number.isNaN(sessionDate.getTime())) {
+                    dateEl.textContent = sessionDate.toLocaleDateString('en-US', {
+                        weekday: 'long',
+                        month: 'long',
+                        day: 'numeric',
+                        year: 'numeric',
+                    }).toUpperCase();
+                }
+            }
+        }
+
         async function loadArticles() {
-            const response = await fetch('data/articles.json');
+            const cacheKey = Date.now();
+            const response = await fetch(`data/articles.json?ts=${cacheKey}`);
             if (!response.ok) {
                 throw new Error(`Failed to load articles: ${response.status}`);
             }
@@ -300,6 +360,8 @@
             const feed = await response.json();
             articles = feed.articles ?? [];
             feedEdition = feed.edition ?? null;
+            feedSessionId = feed.sessionId ?? null;
+            updateEditionUI(feed);
             renderHero();
         }
 
@@ -321,7 +383,7 @@
 
             const categoryArticles = articles
                 .filter(a => a.category === category)
-                .sort((a, b) => b.likes - a.likes);
+                .sort((a, b) => (b.impressions ?? b.likes) - (a.impressions ?? a.likes));
 
             let html = '';
             categoryArticles.forEach(article => {
@@ -331,7 +393,7 @@
                             <span class="px-3 py-px text-xs font-bold tracking-widest bg-[#e8d9c2] text-[#12110f] rounded">${article.category}</span>
                             <div class="flex items-center gap-1 text-red-600 text-sm font-semibold">
                                 <i class="fa-solid fa-heart"></i>
-                                <span>${formatLikes(article.likes)}</span>
+                                <span>${formatEngagement(article)}</span>
                             </div>
                         </div>
                         
@@ -392,8 +454,8 @@
                     <div class="text-right">
                         <div class="text-[#8b7f6e]">${currentArticle.timestamp}</div>
                         <div class="flex items-center justify-end gap-1 mt-0.5 text-red-600 font-bold">
-                            <i class="fa-solid fa-heart"></i>
-                            <span>${currentArticle.likes.toLocaleString()}</span>
+                            <i class="fa-solid fa-eye"></i>
+                            <span>${formatEngagement(currentArticle)}</span>
                         </div>
                     </div>
                 </div>
@@ -471,12 +533,12 @@
         }
 
         async function init() {
-            setDate();
             try {
                 await loadArticles();
-                console.log(`%c[Aether Daily] Edition ${feedEdition ?? '—'} loaded.`, 'color:#8b7f6e');
+                console.log(`%c[Aether Daily] Session ${feedSessionId ?? '—'} edition ${feedEdition ?? '—'} loaded.`, 'color:#8b7f6e');
             } catch (error) {
                 console.error('[Aether Daily] Failed to load articles:', error);
+                setDate();
             }
         }
 
