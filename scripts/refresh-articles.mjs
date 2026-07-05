@@ -1,123 +1,37 @@
 #!/usr/bin/env node
 
-import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isPlaceholderXUrl, resolveArticleXLink } from './x-url-utils.mjs';
+import { fetchEdition } from './fetch-x-edition.mjs';
+import { enrichArticles } from './enrich-articles.mjs';
+import { verifyEdition } from './verify-edition.mjs';
+import { archiveSession } from './archive-session.mjs';
+import { getSessionMeta } from './session-utils.mjs';
+import { resolveArticleXLink } from './x-url-utils.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 const DATA_PATH = join(ROOT, 'data', 'articles.json');
 const STATE_PATH = join(ROOT, 'loop', 'state.md');
 
-const CATEGORIES = ['MODELS', 'TOOLS', 'RESEARCH', 'AGENTS', 'COMMUNITY'];
-const TIME_SLOTS = ['6:10 AM', '8:45 AM', '10:20 AM', '12:55 PM', '2:14 PM', '4:30 PM', '7:05 PM', '9:30 PM'];
-
 function parseArgs(argv) {
   return {
     force: argv.includes('--force'),
     dryRun: argv.includes('--dry-run'),
+    allowFallback: argv.includes('--allow-fallback') || !process.env.X_BEARER_TOKEN,
   };
 }
 
-function todayKey(date = new Date()) {
-  return date.toISOString().slice(0, 10);
-}
-
-function formatTimestamp(date, slotIndex) {
-  return date.toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }) + ` • ${TIME_SLOTS[slotIndex % TIME_SLOTS.length]}`;
-}
-
-function bumpLikes(likes) {
-  const growth = 1 + (Math.random() * 0.06 + 0.02);
-  return Math.round(likes * growth);
-}
-
-function pickHero(articles) {
-  return [...articles].sort((a, b) => b.likes - a.likes)[0];
-}
-
-function rotateCategorySpotlight(articles, edition) {
-  const category = CATEGORIES[edition % CATEGORIES.length];
-  const inCategory = articles.filter((article) => article.category === category);
-  if (inCategory.length === 0) {
-    return articles;
-  }
-
-  const spotlight = [...inCategory].sort((a, b) => b.likes - a.likes)[0];
-  return articles.map((article) => ({
-    ...article,
-    likes: article.id === spotlight.id ? bumpLikes(article.likes) : bumpLikes(article.likes * 0.985),
-  }));
-}
-
-async function fetchFromX(existingArticles) {
-  const token = process.env.X_BEARER_TOKEN;
-  if (!token) {
-    return existingArticles;
-  }
-
-  const query = encodeURIComponent(
-    '(AI OR LLM OR GPT OR Claude OR agent OR "machine learning") min_faves:5000 lang:en -is:retweet'
-  );
-  const url = `https://api.twitter.com/2/tweets/search/recent?query=${query}&max_results=10&tweet.fields=public_metrics,created_at,author_id&expansions=author_id&user.fields=username,name`;
-
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-  if (!response.ok) {
-    throw new Error(`X API request failed: ${response.status} ${response.statusText}`);
-  }
-
-  const payload = await response.json();
-  const users = new Map((payload.includes?.users ?? []).map((user) => [user.id, user]));
-  const nextId = Math.max(...existingArticles.map((article) => article.id)) + 1;
-
-  const incoming = (payload.data ?? []).slice(0, 3).map((tweet, index) => {
-    const author = users.get(tweet.author_id) ?? { name: 'X User', username: 'unknown' };
-    const createdAt = new Date(tweet.created_at);
-    const metrics = tweet.public_metrics ?? {};
-    const text = tweet.text.replace(/\s+/g, ' ').trim();
-    const headline = text.length > 90 ? `${text.slice(0, 87)}...` : text;
-
-    return {
-      id: nextId + index,
-      headline,
-      subheadline: 'Trending on X today',
-      summary: text,
-      author: author.name,
-      handle: `@${author.username}`,
-      timestamp: formatTimestamp(createdAt, index),
-      likes: metrics.like_count ?? 0,
-      xURL: `https://x.com/${author.username}/status/${tweet.id}`,
-      xLinkType: 'post',
-      category: CATEGORIES[index % CATEGORIES.length],
-      isHero: false,
-    };
-  });
-
-  if (incoming.length === 0) {
-    return existingArticles;
-  }
-
-  const merged = [...incoming, ...existingArticles].slice(0, 30);
-  return merged;
-}
-
 function appendState(message) {
-  if (!existsSync(dirname(STATE_PATH))) {
-    return;
-  }
-
+  mkdirSync(dirname(STATE_PATH), { recursive: true });
   appendFileSync(STATE_PATH, `${message}\n`, 'utf8');
 }
 
 function loadFeed() {
+  if (!existsSync(DATA_PATH)) {
+    return { edition: 0, articles: [] };
+  }
   return JSON.parse(readFileSync(DATA_PATH, 'utf8'));
 }
 
@@ -125,37 +39,39 @@ function saveFeed(feed) {
   writeFileSync(DATA_PATH, `${JSON.stringify(feed, null, 2)}\n`, 'utf8');
 }
 
-export async function refreshArticles(options = {}) {
-  const { force = false, dryRun = false } = options;
-  const feed = loadFeed();
-  const now = new Date();
-  const refreshDay = todayKey(now);
+function pickHero(articles) {
+  return [...articles].sort((a, b) => (b.impressions ?? 0) - (a.impressions ?? 0))[0];
+}
 
-  if (!force && feed.lastRefreshed && todayKey(new Date(feed.lastRefreshed)) === refreshDay) {
-    const message = `[${now.toISOString()}] Skipped refresh — already updated for ${refreshDay}.`;
+function sanitizeArticles(articles) {
+  return articles.map((article) => {
+    const link = resolveArticleXLink(article);
+    return {
+      ...article,
+      xURL: link.xURL,
+      xLinkType: link.xLinkType,
+    };
+  });
+}
+
+export async function refreshArticles(options = {}) {
+  const { force = false, dryRun = false, allowFallback = false } = options;
+  const now = new Date();
+  const sessionMeta = getSessionMeta(now);
+  const feed = loadFeed();
+
+  if (!force && feed.sessionId === sessionMeta.sessionId) {
+    const message = `[${now.toISOString()}] Skipped refresh — session ${sessionMeta.sessionId} already published.`;
     console.log(message);
     return { changed: false, feed, message };
   }
 
-  let articles = feed.articles.map((article) => ({ ...article, isHero: false }));
-  articles = rotateCategorySpotlight(articles, feed.edition + 1);
-
-  try {
-    articles = await fetchFromX(articles);
-  } catch (error) {
-    console.warn(`X API fetch skipped: ${error.message}`);
-  }
-
-  articles = articles.map((article, index) => {
-    const sanitized = resolveArticleXLink(article);
-    return {
-      ...article,
-      timestamp: formatTimestamp(now, index),
-      likes: Math.max(article.likes, bumpLikes(article.likes * 0.99)),
-      xURL: sanitized.xURL,
-      xLinkType: sanitized.xLinkType,
-    };
-  });
+  let articles = [];
+  const editionResult = await fetchEdition({ allowFallback });
+  articles = editionResult.articles;
+  const source = editionResult.source;
+  articles = enrichArticles(articles);
+  articles = sanitizeArticles(articles);
 
   const hero = pickHero(articles);
   articles = articles.map((article) => ({
@@ -164,14 +80,25 @@ export async function refreshArticles(options = {}) {
   }));
 
   const nextFeed = {
-    edition: feed.edition + 1,
+    edition: (feed.edition ?? 0) + 1,
+    ...sessionMeta,
+    source,
     lastRefreshed: now.toISOString(),
     articles,
   };
 
-  const message = `[${now.toISOString()}] Refreshed edition ${nextFeed.edition}. Hero: "${hero.headline}" (${hero.category}).`;
+  const verification = verifyEdition(nextFeed);
+  if (!verification.ok) {
+    throw new Error(`Edition verification failed: ${verification.errors.join('; ')}`);
+  }
+
+  const message = `[${now.toISOString()}] Published session ${nextFeed.sessionId} edition ${nextFeed.edition}. Hero: "${hero.headline}" (${hero.impressions ?? 0} views, ${hero.category}).`;
 
   if (!dryRun) {
+    if (feed.sessionId && feed.sessionId !== nextFeed.sessionId && feed.articles?.length) {
+      const archivePath = archiveSession(feed);
+      console.log(`Archived previous session to ${archivePath}`);
+    }
     saveFeed(nextFeed);
     appendState(message);
   }

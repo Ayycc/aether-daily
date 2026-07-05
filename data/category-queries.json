@@ -1,0 +1,25 @@
+{
+  "articlesPerCategory": 5,
+  "categories": {
+    "MODELS": {
+      "query": "(GPT OR Claude OR Gemini OR Llama OR Grok OR \"frontier model\" OR LLM) lang:en -is:retweet -is:reply min_faves:50",
+      "description": "Model releases and frontier AI announcements"
+    },
+    "TOOLS": {
+      "query": "(Cursor OR Copilot OR \"AI tool\" OR IDE OR Perplexity OR Replit OR workflow) lang:en -is:retweet -is:reply min_faves:50",
+      "description": "Developer tools and AI product launches"
+    },
+    "RESEARCH": {
+      "query": "(benchmark OR arxiv OR paper OR \"state of the art\" OR SWE-bench OR research) lang:en -is:retweet -is:reply min_faves:30",
+      "description": "Research papers and benchmarks"
+    },
+    "AGENTS": {
+      "query": "(agent OR AutoGPT OR \"computer use\" OR orchestration OR \"AI agent\") lang:en -is:retweet -is:reply min_faves:30",
+      "description": "Autonomous agents and agent frameworks"
+    },
+    "COMMUNITY": {
+      "query": "(opensource OR \"open source\" OR Hugging Face OR Discord OR community OR \"AI Twitter\") lang:en -is:retweet -is:reply min_faves:30",
+      "description": "Community milestones and open-source AI"
+    }
+  }
+}

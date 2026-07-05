@@ -1,4 +1,4 @@
-name: Daily article refresh
+name: Daily X edition
 
 on:
   schedule:
@@ -20,22 +20,23 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Refresh articles
+      - name: Build daily X edition
         env:
           X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+          LOOP_TIMEZONE: UTC
         run: |
-          node scripts/refresh-articles.mjs
-          node scripts/sanitize-x-urls.mjs
+          node scripts/refresh-articles.mjs --allow-fallback
+          node scripts/verify-edition.mjs
           node scripts/check-x-urls.mjs
 
       - name: Commit updated feed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/articles.json loop/state.md
+          git add data/articles.json data/sessions loop/state.md
           if git diff --staged --quiet; then
             echo "No article changes to commit."
             exit 0
           fi
-          git commit -m "chore: refresh Aether Daily articles [edition $(node -p "require('./data/articles.json').edition")]"
+          git commit -m "chore: publish Aether Daily X edition [session $(node -p "require('./data/articles.json').sessionId")]"
           git push

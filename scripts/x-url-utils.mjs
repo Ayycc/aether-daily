@@ -36,18 +36,22 @@ export function profileUrlFromHandle(handle) {
 }
 
 export function resolveArticleXLink(article) {
+  if (article.tweetId && article.xURL && !isPlaceholderXUrl(article.xURL)) {
+    return { xURL: article.xURL, xLinkType: 'post' };
+  }
+
   const special = SPECIAL_LINKS[article.id];
   if (special) {
     return special;
   }
 
+  if (article.xURL && !isPlaceholderXUrl(article.xURL)) {
+    return { xURL: article.xURL, xLinkType: article.xLinkType ?? 'post' };
+  }
+
   const verified = VERIFIED_POST_URLS[article.id];
   if (verified) {
     return { xURL: verified, xLinkType: 'post' };
-  }
-
-  if (article.xURL && !isPlaceholderXUrl(article.xURL)) {
-    return { xURL: article.xURL, xLinkType: article.xLinkType ?? 'post' };
   }
 
   return {

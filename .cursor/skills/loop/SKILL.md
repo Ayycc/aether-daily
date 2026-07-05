@@ -1,87 +1,97 @@
 ---
 name: loop
-description: Refresh Aether Daily articles on a daily schedule at 00:00. Use when the user runs /loop or asks to schedule, automate, or refresh the newspaper feed daily at midnight.
+description: Build Aether Daily's 24-hour X edition by searching top impression posts across 5 categories. Use when the user runs /loop or asks for daily article refresh from X at midnight.
 disable-model-invocation: true
 metadata:
   schedule: "0 0 * * *"
   timezone: UTC
 ---
 
-# /loop — Daily Article Refresh
+# /loop — Daily X Edition
 
-Refresh the Aether Daily front page by updating `data/articles.json` every day at **00:00**.
+Every 24 hours, publish a **new session** of Aether Daily: 25 articles (5 per category) sourced from X and ranked by impressions.
 
 ## When to Use
 
 - User runs `/loop`
-- User asks for daily article refresh at midnight
-- GitHub Actions or a local daemon should rotate the hero story and bump engagement
+- User asks for daily X search by category
+- GitHub Actions or local daemon should publish a new edition at midnight
 
 ## Quick Start
 
-Run one refresh immediately:
-
 ```bash
-node scripts/refresh-articles.mjs
+# Publish today's edition (uses X API when X_BEARER_TOKEN is set)
+node scripts/refresh-articles.mjs --allow-fallback
+
+# Force rebuild even if today's session exists
+node scripts/refresh-articles.mjs --force --allow-fallback
+
+# Validate shape + links
+node scripts/verify-edition.mjs
+node scripts/check-x-urls.mjs
 ```
 
-Start the local midnight loop (runs in background, refreshes at 00:00 UTC):
+Local midnight daemon:
 
 ```bash
 bash .cursor/skills/loop/scripts/run-loop.sh start
 ```
 
-Check status or stop:
+## What Each 24h Session Does
 
-```bash
-bash .cursor/skills/loop/scripts/run-loop.sh status
-bash .cursor/skills/loop/scripts/run-loop.sh stop
-```
+1. Computes `sessionId` (YYYY-MM-DD in `LOOP_TIMEZONE`, default UTC)
+2. Skips if that session is already published (use `--force` to override)
+3. Archives the previous session to `data/sessions/{sessionId}.json`
+4. Searches X for each category in `data/category-queries.json`
+5. Ranks posts by `public_metrics.impression_count` (falls back to engagement score)
+6. Selects top **5 posts per category** (25 total), deduped by tweet and author
+7. Enriches headlines/subheadlines via `scripts/enrich-articles.mjs`
+8. Sets the hero to the highest-impression story globally
+9. Writes `data/articles.json` and appends to `loop/state.md`
 
-Use a local timezone for midnight (example: US Eastern):
+## Category Queries
 
-```bash
-LOOP_TIMEZONE=America/New_York bash .cursor/skills/loop/scripts/run-loop.sh start
-```
+Configured in `data/category-queries.json`:
 
-## What Each Refresh Does
-
-1. Loads `data/articles.json`
-2. Skips if already refreshed today (use `--force` to override)
-3. Rotates the front-page hero to the highest-engagement story
-4. Bumps like counts and re-stamps timestamps for the new edition
-5. Optionally pulls trending posts from X when `X_BEARER_TOKEN` is set
-6. Appends a line to `loop/state.md`
+- MODELS
+- TOOLS
+- RESEARCH
+- AGENTS
+- COMMUNITY
 
 ## Agent Workflow
 
 When `/loop` is invoked:
 
-1. Run `node scripts/refresh-articles.mjs --force` once to verify the pipeline
-2. Confirm `data/articles.json` has a new `lastRefreshed` timestamp and incremented `edition`
-3. If the user wants persistent scheduling in CI, rely on `.github/workflows/daily-article-refresh.yml` (00:00 UTC cron)
-4. If the user wants a local daemon while developing, start `run-loop.sh start`
-5. Append results to `loop/state.md` — never overwrite that file
-6. Commit and push when running from automation
-7. Run `node scripts/sanitize-x-urls.mjs` and `node scripts/check-x-urls.mjs` before pushing
+1. Ensure `X_BEARER_TOKEN` is set for live X data (otherwise `--allow-fallback` uses `data/seed-articles.json`)
+2. Run `node scripts/refresh-articles.mjs --force --allow-fallback`
+3. Run `node scripts/verify-edition.mjs` — must pass (25 articles, 5 per category, 1 hero)
+4. Run `node scripts/check-x-urls.mjs` when articles use live post URLs
+5. Confirm `sessionId` is today and `edition` incremented
+6. Commit `data/articles.json`, `data/sessions/*`, and `loop/state.md`
+7. Push so the PWA loads the new session on next visit
 
 ## Verification
 
 ```bash
-node scripts/refresh-articles.mjs --force
-node scripts/sanitize-x-urls.mjs
-node scripts/check-x-urls.mjs
-node -e "const f=require('./data/articles.json'); console.log(f.edition, f.lastRefreshed, f.articles.find(a=>a.isHero)?.headline)"
+node scripts/refresh-articles.mjs --force --allow-fallback
+node scripts/verify-edition.mjs
+node -e "const f=require('./data/articles.json'); console.log(f.sessionId, f.edition, f.source, f.articles.filter(a=>a.isHero)[0]?.headline)"
 ```
 
-Expected: edition increments, `lastRefreshed` is today, exactly one article has `"isHero": true`.
-
-## Optional: Live X Data
-
-Set `X_BEARER_TOKEN` in the environment to merge up to three recent high-engagement AI posts from the X API v2 search endpoint during each refresh.
+Expected: today's `sessionId`, 25 articles, `source` of `x-api` or `seed-fallback`, exactly one hero.
 
 ## Production Schedule
 
-GitHub Actions runs the same refresh script daily at **00:00 UTC** and commits changes to `main` when the feed updates.
+GitHub Actions runs at **00:00 UTC** via `.github/workflows/daily-article-refresh.yml`.
 
-For always-on cloud scheduling without a local machine, prefer the GitHub Action or Cursor Automations over a local `/loop` daemon.
+Set `X_BEARER_TOKEN` in GitHub repository secrets for live X search. Without it, the workflow falls back to seed data.
+
+## User Experience
+
+When a user opens Aether Daily after a new session:
+
+- Masthead shows the session date and edition number
+- A **NEW EDITION** badge appears on first visit each session
+- Category pages sort stories by impressions
+- Hero story is the highest-impression post of the day
