@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCategoryConfig } from './fetch-x-edition.mjs';
 import { getEditionWindow, isWithinEditionWindow, sessionIdForNow } from './session-utils.mjs';
+import { resolvePublishedAt } from './tweet-date-utils.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FEED_PATH = join(__dirname, '..', 'data', 'articles.json');
@@ -46,11 +47,12 @@ export function verifyEdition(feed, options = {}) {
     }
 
     if (options.requireFresh) {
-      if (!article.publishedAt) {
-        errors.push(`Article ${article.id} is missing publishedAt.`);
-      } else if (!isWithinEditionWindow(article.publishedAt, window)) {
+      const publishedAt = resolvePublishedAt(article);
+      if (!publishedAt) {
+        errors.push(`Article ${article.id} is missing a verifiable publishedAt (no date or tweet ID).`);
+      } else if (!isWithinEditionWindow(publishedAt, window)) {
         errors.push(
-          `Article ${article.id} publishedAt ${article.publishedAt} is outside the ${window.maxAgeHours}h window (${window.startIso} – ${window.endIso}).`
+          `Article ${article.id} publishedAt ${publishedAt} is outside the ${window.maxAgeHours}h window (${window.startIso} – ${window.endIso}).`
         );
       }
     }

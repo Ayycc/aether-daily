@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { formatImpressions } from './fetch-x-edition.mjs';
+import { resolvePublishedAt } from './tweet-date-utils.mjs';
 
 function firstSentence(text) {
   const match = text.match(/^[^.!?]+[.!?]?/);
@@ -18,6 +19,7 @@ export function enrichArticle(article) {
         : sentence;
 
   const impressions = article.impressions ?? 0;
+  const publishedAt = resolvePublishedAt(article);
 
   return {
     ...article,
@@ -26,6 +28,7 @@ export function enrichArticle(article) {
       article.subheadline?.trim() ||
       `${formatImpressions(impressions)} views on X • ${article.category}`,
     summary,
+    publishedAt: publishedAt ?? article.publishedAt ?? null,
   };
 }
 

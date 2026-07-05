@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getEditionWindow, isWithinEditionWindow } from './session-utils.mjs';
+import { resolvePublishedAt, tweetIdFromUrl } from './tweet-date-utils.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -260,44 +261,67 @@ export function buildFallbackEdition(now = new Date(), window = getEditionWindow
   const seed = loadSeedArticles();
   const usedTweetIds = new Set();
   const articles = [];
+  const stats = [];
   let slot = 0;
-  const publishedAt = now.toISOString();
 
   for (const category of Object.keys(config.categories)) {
     const usedAuthors = new Set();
     const pool = seed
       .filter((article) => article.category === category)
-      .map((article, index) => ({
-        ...article,
-        publishedAt,
-        impressions: article.impressions ?? (article.likes ?? 0) * 150,
-        xLinkType: article.xLinkType ?? 'post',
-        fetchedAt: now.toISOString(),
-        tweetId:
+      .map((article, index) => {
+        const tweetId =
           article.tweetId ??
-          (article.xLinkType === 'post'
-            ? article.xURL?.split('/').pop()
-            : `${category}-seed-${index}`),
-        timestamp: formatTimestamp(now, slot),
-      }));
+          (article.xLinkType === 'post' ? tweetIdFromUrl(article.xURL) : null) ??
+          (article.xURL?.includes('/status/') ? tweetIdFromUrl(article.xURL) : `${category}-seed-${index}`);
+        const publishedAt = resolvePublishedAt({ ...article, tweetId });
+        const publishedDate = publishedAt ? new Date(publishedAt) : null;
 
-    const selected = pickTopCandidates(pool, perCategory, usedTweetIds, usedAuthors);
+        return {
+          ...article,
+          tweetId: typeof tweetId === 'string' && /^\d+$/.test(tweetId) ? tweetId : article.tweetId,
+          publishedAt,
+          impressions: article.impressions ?? (article.likes ?? 0) * 150,
+          xLinkType: article.xLinkType ?? 'post',
+          fetchedAt: now.toISOString(),
+          timestamp: publishedDate ? formatTimestamp(publishedDate, slot) : article.timestamp ?? 'Date unknown',
+        };
+      });
+
+    const { fresh, staleCount } = filterFreshCandidates(pool, window);
+    const selected = pickTopCandidates(fresh, perCategory, usedTweetIds, usedAuthors);
+
+    stats.push({
+      category,
+      fetched: pool.length,
+      withinWindow: fresh.length,
+      staleCount,
+      selected: selected.length,
+    });
+
+    if (selected.length < perCategory) {
+      console.warn(
+        `[fetch-x-edition] ${category} fallback: ${pool.length} seed → ${fresh.length} within window → ${selected.length}/${perCategory} selected (${staleCount} stale/excluded).`
+      );
+    }
 
     for (const article of selected) {
+      const publishedDate = new Date(article.publishedAt);
       articles.push({
         ...article,
         id: slot,
-        timestamp: formatTimestamp(now, slot),
+        timestamp: formatTimestamp(publishedDate, slot),
       });
       slot += 1;
     }
   }
 
   if (articles.length === 0) {
-    throw new Error('No seed articles available for fallback edition.');
+    throw new Error(
+      'No seed articles fall within the edition window. Set X_BEARER_TOKEN for live X search or use --no-require-fresh for dev only.'
+    );
   }
 
-  return { articles, stats: [], window };
+  return { articles, stats, window };
 }
 
 export async function fetchEdition(options = {}) {
