@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getEditionWindow, isWithinEditionWindow } from './session-utils.mjs';
 import { resolvePublishedAt, tweetIdFromUrl } from './tweet-date-utils.mjs';
+import { stripHtml } from './sanitize-text.mjs';
+import { sanitizeXUsername } from './x-url-utils.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -53,7 +55,7 @@ function tweetScore(metrics) {
 }
 
 function cleanTweetText(text) {
-  return text.replace(/\s+/g, ' ').trim();
+  return stripHtml(text);
 }
 
 function sleep(ms) {
@@ -95,6 +97,8 @@ function mapTweetToCandidate(tweet, users, category) {
   const publishedAt = tweet.created_at;
   const createdAt = new Date(publishedAt);
   const impressions = metrics.impression_count ?? tweetScore(metrics);
+  const username = sanitizeXUsername(author.username) ?? 'unknown';
+  const authorName = stripHtml(author.name) || 'X User';
 
   return {
     tweetId: tweet.id,
@@ -102,12 +106,12 @@ function mapTweetToCandidate(tweet, users, category) {
     headline: text.length > 90 ? `${text.slice(0, 87)}...` : text,
     subheadline: '',
     summary: text,
-    author: author.name,
-    handle: `@${author.username}`,
+    author: authorName,
+    handle: `@${username}`,
     timestamp: formatTimestamp(createdAt, 0),
     likes: metrics.like_count ?? 0,
     impressions,
-    xURL: `https://x.com/${author.username}/status/${tweet.id}`,
+    xURL: `https://x.com/${username}/status/${tweet.id}`,
     xLinkType: 'post',
     category,
     isHero: false,

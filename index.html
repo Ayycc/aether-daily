@@ -11,11 +11,17 @@
     <link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjoiQWV0aGVyIERhaWx5Iiwic2hvcnRfbmFtZSI6IkFldGhlciIsInN0YXJ0X3VybCI6Ii8iLCJkaXNwbGF5Ijoic3RhbmRhbG9uZSIsImJhY2tncm91bmRfY29sb3IiOiIjMTIxMTBmIiwiZGlyZWN0aW9uIjoibHRyIiwiaWNvbnMiOlt7InNyYyI6ImRhdGE6aW1hZ2Uvc3ZnK3htbDtiYXNlNjQsPHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxOTInIGhlaWdodD0nMTkyJyB2aWV3Qm94PScwIDAgMTkyIDE5Mic+PHJlY3Qgd2lkdGg9JzE5MicgaGVpZ2h0PScxOTInIGZpbGw9JyMxMjExMGYnLz48cmVjdCB4PScyMCcgeT0nMjAnIHdpZHRoPScxNTInIGhlaWdodD0nMTUyJyBmaWxsPSdub25lJyBzdHJva2U9JyNmNGU5ZDgnIHN0cm9rZS13aWR0aD0nMTInLz48dGV4dCB4PSc5NicgeT0nMTEwJyBmb250LWZhbWlseT0nUGxheWZhaXIgRGlzcGxheScgZm9udC1zaXplPSc3MCcgZm9udC13ZWlnaHQ9JzkwMCcgZmlsbD0nI2Y0ZTlkOCcgdGV4dC1hbmNob3I9J21pZGRsZSc+QURUPC90ZXh0Pjwvc3ZnPiIsInNpemVzIjoiMTkyeDE5MiIsInR5cGUiOiJpbWFnZS9zdmcrbWxtIn1dfQ==">
     <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxOTInIGhlaWdodD0nMTkyJyB2aWV3Qm94PScwIDAgMTkyIDE5Mic+PHJlY3Qgd2lkdGg9JzE5MicgaGVpZ2h0PScxOTInIGZpbGw9JyMxMjExMGYnLz48cmVjdCB4PScyMCcgeT0nMjAnIHdpZHRoPScxNTInIGhlaWdodD0nMTUyJyBmaWxsPSdub25lJyBzdHJva2U9JyNmNGU5ZDgnIHN0cm9rZS13aWR0aD0nMTInLz48dGV4dCB4PSc5NicgeT0nMTEwJyBmb250LWZhbWlseT0nUGxheWZhaXIgRGlzcGxheScgZm9udC1zaXplPSc3MCcgZm9udC13ZWlnaHQ9JzkwMCcgZmlsbD0nI2Y0ZTlkOCcgdGV4dC1hbmNob3I9J21pZGRsZSc+QURUPC90ZXh0Pjwvc3ZnPg==">
     
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="assets/aether.css">
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+          integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g"
+          crossorigin="anonymous"
+          referrerpolicy="no-referrer">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Source+Sans+3:wght@400;500;600&display=swap">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&amp;family=Source+Sans+3:wght@400;500;600&amp;display=swap');
-        
         body {
             font-family: 'Source Sans 3', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background: #12110f;
@@ -254,6 +260,50 @@
         let feedExpiresAt = null;
 
         const TWITTER_EPOCH_MS = 1288834974657;
+        const ALLOWED_X_HOSTS = new Set([
+            'x.com',
+            'www.x.com',
+            'twitter.com',
+            'www.twitter.com',
+            'mobile.twitter.com',
+            'mobile.x.com',
+        ]);
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function sanitizeXUrl(url) {
+            if (!url || typeof url !== 'string') {
+                return null;
+            }
+            try {
+                const parsed = new URL(url.trim());
+                if (parsed.protocol !== 'https:') {
+                    return null;
+                }
+                const host = parsed.hostname.toLowerCase();
+                if (!ALLOWED_X_HOSTS.has(host)) {
+                    return null;
+                }
+                if (parsed.username || parsed.password || (parsed.port && parsed.port !== '443')) {
+                    return null;
+                }
+                return parsed.toString();
+            } catch {
+                return null;
+            }
+        }
+
+        function articleId(article) {
+            const id = Number(article?.id);
+            return Number.isInteger(id) ? id : null;
+        }
 
         function tweetIdFromUrl(xURL) {
             const match = xURL?.match(/\/status\/(\d+)/);
@@ -370,8 +420,14 @@
                 return;
             }
 
+            const heroId = articleId(hero);
+            if (heroId == null) {
+                heroSection.innerHTML = '';
+                return;
+            }
+
             heroSection.innerHTML = `
-                <div onclick="showArticle(${hero.id})" class="cursor-pointer">
+                <div onclick="showArticle(${heroId})" class="cursor-pointer">
                     <div class="vintage-paper article-card rounded-2xl overflow-hidden border border-[#3a3630]">
                         <div class="h-52 bg-[#12110f] flex items-center justify-center relative">
                             <div class="text-center">
@@ -382,27 +438,27 @@
                             </div>
                             <div class="absolute bottom-4 right-4 bg-black/70 text-[#e8d9c2] text-xs px-3 py-px rounded flex items-center gap-1.5 font-medium">
                                 <i class="fa-brands fa-x-twitter"></i>
-                                <span>${formatEngagement(hero)}</span>
+                                <span>${escapeHtml(formatEngagement(hero))}</span>
                             </div>
                         </div>
 
                         <div class="px-6 pt-5 pb-6">
                             <div class="flex items-center gap-2 mb-1">
-                                <span class="text-xs font-bold px-3 py-px bg-[#8b5e3c] text-[#e8d9c2] tracking-wider rounded">${hero.category}</span>
+                                <span class="text-xs font-bold px-3 py-px bg-[#8b5e3c] text-[#e8d9c2] tracking-wider rounded">${escapeHtml(hero.category)}</span>
                             </div>
 
                             <h2 class="vintage-headline text-4xl leading-none text-[#e8d9c2]">
-                                ${hero.headline}
+                                ${escapeHtml(hero.headline)}
                             </h2>
-                            <p class="mt-3 text-lg text-[#c5b8a3]">${hero.subheadline}</p>
+                            <p class="mt-3 text-lg text-[#c5b8a3]">${escapeHtml(hero.subheadline)}</p>
 
                             <div class="flex items-center justify-between mt-5 text-sm">
                                 <div class="font-medium text-[#e8d9c2]">
-                                    ${hero.author} <span class="text-[#8b5e3c]">• ${formatArticleTimestamp(hero)}</span>
+                                    ${escapeHtml(hero.author)} <span class="text-[#8b5e3c]">• ${escapeHtml(formatArticleTimestamp(hero))}</span>
                                 </div>
                                 <div class="flex items-center gap-1 text-red-600 font-semibold">
                                     <i class="fa-solid fa-heart"></i>
-                                    <span>${formatLikes(hero.likes)}</span>
+                                    <span>${escapeHtml(formatLikes(hero.likes))}</span>
                                 </div>
                             </div>
                         </div>
@@ -489,26 +545,30 @@
 
             let html = '';
             categoryArticles.forEach(article => {
+                const id = articleId(article);
+                if (id == null) {
+                    return;
+                }
                 html += `
-                    <div onclick="showArticleFromCategory(${article.id})" class="vintage-paper article-card rounded-2xl px-5 py-5 mb-2 cursor-pointer border border-[#3a3630]">
+                    <div onclick="showArticleFromCategory(${id})" class="vintage-paper article-card rounded-2xl px-5 py-5 mb-2 cursor-pointer border border-[#3a3630]">
                         <div class="flex justify-between items-start mb-2">
-                            <span class="px-3 py-px text-xs font-bold tracking-widest bg-[#e8d9c2] text-[#12110f] rounded">${article.category}</span>
+                            <span class="px-3 py-px text-xs font-bold tracking-widest bg-[#e8d9c2] text-[#12110f] rounded">${escapeHtml(article.category)}</span>
                             <div class="flex items-center gap-1 text-red-600 text-sm font-semibold">
                                 <i class="fa-solid fa-heart"></i>
-                                <span>${formatEngagement(article)}</span>
+                                <span>${escapeHtml(formatEngagement(article))}</span>
                             </div>
                         </div>
                         
-                        <h3 class="vintage-headline text-2xl leading-none text-[#e8d9c2] pr-4">${article.headline}</h3>
+                        <h3 class="vintage-headline text-2xl leading-none text-[#e8d9c2] pr-4">${escapeHtml(article.headline)}</h3>
                         
-                        <p class="mt-3 text-[14.5px] text-[#c5b8a3] line-clamp-3">${article.summary}</p>
+                        <p class="mt-3 text-[14.5px] text-[#c5b8a3] line-clamp-3">${escapeHtml(article.summary)}</p>
                         
                         <div class="flex items-center justify-between mt-4 text-xs">
                             <div>
-                                <span class="font-semibold text-[#e8d9c2]">${article.author}</span>
-                                <span class="text-[#8b5e3c]"> • ${formatArticleTimestamp(article)}</span>
+                                <span class="font-semibold text-[#e8d9c2]">${escapeHtml(article.author)}</span>
+                                <span class="text-[#8b5e3c]"> • ${escapeHtml(formatArticleTimestamp(article))}</span>
                             </div>
-                            <span class="text-[#8b5e3c] font-medium">${article.handle}</span>
+                            <span class="text-[#8b5e3c] font-medium">${escapeHtml(article.handle)}</span>
                         </div>
                     </div>
                 `;
@@ -531,7 +591,11 @@
         }
 
         function showArticle(id) {
-            currentArticle = articles.find(a => a.id === id);
+            const numericId = Number(id);
+            if (!Number.isInteger(numericId)) {
+                return;
+            }
+            currentArticle = articles.find(a => a.id === numericId);
             if (!currentArticle) return;
             
             const modal = document.getElementById('modal');
@@ -539,31 +603,31 @@
             
             content.innerHTML = `
                 <div>
-                    <span class="px-4 py-1 text-xs font-bold tracking-widest bg-[#e8d9c2] text-[#12110f] rounded">${currentArticle.category}</span>
+                    <span class="px-4 py-1 text-xs font-bold tracking-widest bg-[#e8d9c2] text-[#12110f] rounded">${escapeHtml(currentArticle.category)}</span>
                 </div>
                 
                 <h1 class="vintage-headline text-4xl leading-none mt-4 text-[#e8d9c2]">
-                    ${currentArticle.headline}
+                    ${escapeHtml(currentArticle.headline)}
                 </h1>
                 
-                <p class="mt-2 text-2xl text-[#c5b8a3] font-medium tracking-tight">${currentArticle.subheadline}</p>
+                <p class="mt-2 text-2xl text-[#c5b8a3] font-medium tracking-tight">${escapeHtml(currentArticle.subheadline)}</p>
                 
                 <div class="flex justify-between items-center my-7 text-sm border-y border-[#3a3630] py-4">
                     <div>
-                        <div class="font-bold">${currentArticle.author}</div>
-                        <div class="text-[#8b5e3c]">${currentArticle.handle}</div>
+                        <div class="font-bold">${escapeHtml(currentArticle.author)}</div>
+                        <div class="text-[#8b5e3c]">${escapeHtml(currentArticle.handle)}</div>
                     </div>
                     <div class="text-right">
-                        <div class="text-[#8b7f6e]">${formatArticleTimestamp(currentArticle)}</div>
+                        <div class="text-[#8b7f6e]">${escapeHtml(formatArticleTimestamp(currentArticle))}</div>
                         <div class="flex items-center justify-end gap-1 mt-0.5 text-red-600 font-bold">
                             <i class="fa-solid fa-eye"></i>
-                            <span>${formatEngagement(currentArticle)}</span>
+                            <span>${escapeHtml(formatEngagement(currentArticle))}</span>
                         </div>
                     </div>
                 </div>
                 
                 <div class="prose text-[#e8d9c2] leading-[1.7]">
-                    <p>${currentArticle.summary}</p>
+                    <p>${escapeHtml(currentArticle.summary)}</p>
                     <div class="mt-8 text-xs text-[#8b7f6e] border-t border-[#3a3630] pt-4">
                         This dispatch was sourced from X and reflects the most discussed developments in artificial intelligence.
                     </div>
@@ -610,7 +674,8 @@
         function updateXButton() {
             const button = document.getElementById('x-button');
             const label = document.getElementById('x-button-label');
-            if (!button || !currentArticle?.xURL) {
+            const safeUrl = sanitizeXUrl(currentArticle?.xURL);
+            if (!button || !safeUrl) {
                 if (button) button.style.display = 'none';
                 return;
             }
@@ -629,8 +694,9 @@
         }
 
         function openOnX() {
-            if (currentArticle?.xURL) {
-                window.open(currentArticle.xURL, '_blank', 'noopener,noreferrer');
+            const safeUrl = sanitizeXUrl(currentArticle?.xURL);
+            if (safeUrl) {
+                window.open(safeUrl, '_blank', 'noopener,noreferrer');
             }
         }
 

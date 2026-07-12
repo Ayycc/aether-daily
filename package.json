@@ -1,0 +1,24 @@
+{
+  "name": "aether-daily",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build:css": "tailwindcss -i ./src/input.css -o ./assets/aether.css --minify",
+    "test": "node --test scripts/sanitize-text.test.mjs scripts/x-url-utils.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ayycc/aether-daily.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Ayycc/aether-daily/issues"
+  },
+  "homepage": "https://github.com/Ayycc/aether-daily#readme",
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

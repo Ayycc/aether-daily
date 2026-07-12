@@ -10,6 +10,7 @@ import { archiveSession } from './archive-session.mjs';
 import { getEditionWindow, getSessionMeta } from './session-utils.mjs';
 import { resolveArticleXLink } from './x-url-utils.mjs';
 import { resolvePublishedAt } from './tweet-date-utils.mjs';
+import { sanitizeArticleTextFields } from './sanitize-text.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -50,9 +51,10 @@ function pickHero(articles) {
 
 function sanitizeArticles(articles) {
   return articles.map((article) => {
-    const link = resolveArticleXLink(article);
+    const cleaned = sanitizeArticleTextFields(article);
+    const link = resolveArticleXLink(cleaned);
     return {
-      ...article,
+      ...cleaned,
       xURL: link.xURL,
       xLinkType: link.xLinkType,
     };

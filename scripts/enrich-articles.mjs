@@ -2,6 +2,7 @@
 
 import { formatImpressions } from './fetch-x-edition.mjs';
 import { resolvePublishedAt } from './tweet-date-utils.mjs';
+import { sanitizeArticleTextFields, stripHtml } from './sanitize-text.mjs';
 
 function firstSentence(text) {
   const match = text.match(/^[^.!?]+[.!?]?/);
@@ -9,26 +10,28 @@ function firstSentence(text) {
 }
 
 export function enrichArticle(article) {
-  const summary = article.summary?.trim() ?? '';
+  const cleaned = sanitizeArticleTextFields(article);
+  const summary = cleaned.summary?.trim() ?? '';
   const sentence = firstSentence(summary);
   const headline =
-    article.headline && article.headline !== summary
-      ? article.headline
+    cleaned.headline && cleaned.headline !== summary
+      ? cleaned.headline
       : sentence.length > 90
         ? `${sentence.slice(0, 87)}...`
         : sentence;
 
-  const impressions = article.impressions ?? 0;
-  const publishedAt = resolvePublishedAt(article);
+  const impressions = cleaned.impressions ?? 0;
+  const publishedAt = resolvePublishedAt(cleaned);
+  const category = stripHtml(cleaned.category);
 
   return {
-    ...article,
-    headline,
+    ...cleaned,
+    headline: stripHtml(headline),
     subheadline:
-      article.subheadline?.trim() ||
-      `${formatImpressions(impressions)} views on X • ${article.category}`,
-    summary,
-    publishedAt: publishedAt ?? article.publishedAt ?? null,
+      stripHtml(cleaned.subheadline) ||
+      `${formatImpressions(impressions)} views on X • ${category}`,
+    summary: stripHtml(summary),
+    publishedAt: publishedAt ?? cleaned.publishedAt ?? null,
   };
 }
 
