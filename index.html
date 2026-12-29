@@ -237,7 +237,7 @@
                 <div class="p-5 pt-2">
                     <button onclick="openOnX()" id="x-button"
                             class="flex flex-col items-center justify-center gap-2 w-full py-3.5 bg-[#e8d9c2] hover:bg-[#d4c3a8] active:bg-[#c5b8a3] transition-colors rounded-2xl">
-                        <i class="fa-brands fa-x-twitter text-[#12110f] text-3xl"></i>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[#12110f] text-3xl"></i>
                         <span id="x-button-label" class="text-[#12110f] text-xs font-bold tracking-[1.5px]">VIEW POST ON X</span>
                     </button>
                 </div>
@@ -269,6 +269,15 @@
             'mobile.x.com',
         ]);
 
+        function isPrivateHostname(hostname) {
+            const host = String(hostname ?? '').toLowerCase();
+            return host === 'localhost'
+                || host.endsWith('.localhost')
+                || host === '127.0.0.1'
+                || host === '::1'
+                || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+        }
+
         function escapeHtml(value) {
             return String(value ?? '')
                 .replace(/&/g, '&amp;')
@@ -292,6 +301,28 @@
                     return null;
                 }
                 if (parsed.username || parsed.password || (parsed.port && parsed.port !== '443')) {
+                    return null;
+                }
+                return parsed.toString();
+            } catch {
+                return null;
+            }
+        }
+
+        function sanitizeStoryUrl(url) {
+            if (!url || typeof url !== 'string') {
+                return null;
+            }
+            try {
+                const parsed = new URL(url.trim());
+                if (parsed.protocol !== 'https:') {
+                    return null;
+                }
+                if (parsed.username || parsed.password || (parsed.port && parsed.port !== '443')) {
+                    return null;
+                }
+                const host = parsed.hostname.toLowerCase();
+                if (!host || isPrivateHostname(host)) {
                     return null;
                 }
                 return parsed.toString();
@@ -326,7 +357,7 @@
         }
 
         function resolveArticlePublishedAt(article) {
-            const tweetId = article.tweetId ?? tweetIdFromUrl(article.xURL);
+            const tweetId = article.tweetId ?? (article.xLinkType === 'source' ? null : tweetIdFromUrl(article.xURL));
             const fromTweetId = publishedAtFromTweetId(tweetId);
             if (fromTweetId) {
                 return fromTweetId;
@@ -384,15 +415,20 @@
 
         function formatEngagement(article) {
             const impressions = article.impressions ?? 0;
+            const unit = article.sourceName === 'Hacker News' ? 'points' : 'views';
             if (impressions >= 1000) {
-                return `${(impressions / 1000).toFixed(1)}k views`;
+                return `${(impressions / 1000).toFixed(1)}k ${unit}`;
             }
             if (impressions > 0) {
-                return `${impressions.toLocaleString()} views`;
+                const label = impressions === 1 && unit === 'points' ? 'point' : unit;
+                return `${impressions.toLocaleString()} ${label}`;
+            }
+            if (article.sourceName) {
+                return article.sourceName;
             }
             return article.likes >= 1000
                 ? `${(article.likes / 1000).toFixed(1)}k`
-                : article.likes.toLocaleString();
+                : (article.likes ?? 0).toLocaleString();
         }
 
         function formatLikes(likes) {
@@ -437,7 +473,7 @@
                                 <div class="inline-block px-4 py-1 bg-[#8b5e3c] text-[#e8d9c2] text-xs font-bold tracking-[2px]">BREAKING • FRONT PAGE</div>
                             </div>
                             <div class="absolute bottom-4 right-4 bg-black/70 text-[#e8d9c2] text-xs px-3 py-px rounded flex items-center gap-1.5 font-medium">
-                                <i class="fa-brands fa-x-twitter"></i>
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                 <span>${escapeHtml(formatEngagement(hero))}</span>
                             </div>
                         </div>
@@ -457,8 +493,8 @@
                                     ${escapeHtml(hero.author)} <span class="text-[#8b5e3c]">• ${escapeHtml(formatArticleTimestamp(hero))}</span>
                                 </div>
                                 <div class="flex items-center gap-1 text-red-600 font-semibold">
-                                    <i class="fa-solid fa-heart"></i>
-                                    <span>${escapeHtml(formatLikes(hero.likes))}</span>
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                    <span>${escapeHtml(formatEngagement(hero))}</span>
                                 </div>
                             </div>
                         </div>
@@ -554,7 +590,7 @@
                         <div class="flex justify-between items-start mb-2">
                             <span class="px-3 py-px text-xs font-bold tracking-widest bg-[#e8d9c2] text-[#12110f] rounded">${escapeHtml(article.category)}</span>
                             <div class="flex items-center gap-1 text-red-600 text-sm font-semibold">
-                                <i class="fa-solid fa-heart"></i>
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                 <span>${escapeHtml(formatEngagement(article))}</span>
                             </div>
                         </div>
@@ -629,7 +665,7 @@
                 <div class="prose text-[#e8d9c2] leading-[1.7]">
                     <p>${escapeHtml(currentArticle.summary)}</p>
                     <div class="mt-8 text-xs text-[#8b7f6e] border-t border-[#3a3630] pt-4">
-                        This dispatch was sourced from X and reflects the most discussed developments in artificial intelligence.
+                        This dispatch was sourced from public AI news feeds, research indexes, and community discussion, and reflects recent developments in artificial intelligence.
                     </div>
                 </div>
             `;
@@ -674,7 +710,7 @@
         function updateXButton() {
             const button = document.getElementById('x-button');
             const label = document.getElementById('x-button-label');
-            const safeUrl = sanitizeXUrl(currentArticle?.xURL);
+            const safeUrl = sanitizeStoryUrl(currentArticle?.xURL);
             if (!button || !safeUrl) {
                 if (button) button.style.display = 'none';
                 return;
@@ -686,15 +722,17 @@
                     label.textContent = `VIEW ${currentArticle.handle} ON X`;
                 } else if (currentArticle.xLinkType === 'search') {
                     label.textContent = 'SEARCH ON X';
-                } else {
+                } else if (sanitizeXUrl(safeUrl)) {
                     label.textContent = 'VIEW POST ON X';
+                } else {
+                    label.textContent = 'VIEW SOURCE';
                 }
             }
-            button.setAttribute('aria-label', label?.textContent ?? 'View on X');
+            button.setAttribute('aria-label', label?.textContent ?? 'View source');
         }
 
         function openOnX() {
-            const safeUrl = sanitizeXUrl(currentArticle?.xURL);
+            const safeUrl = sanitizeStoryUrl(currentArticle?.xURL);
             if (safeUrl) {
                 window.open(safeUrl, '_blank', 'noopener,noreferrer');
             }

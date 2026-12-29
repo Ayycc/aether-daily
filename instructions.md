@@ -1,6 +1,6 @@
 # Aether Daily — iPhone Setup Instructions
 
-Aether Daily is a newspaper-style AI digest sourced from X. The live edition is published on **GitHub Pages** and refreshes every 24 hours. You can use it on iPhone in two ways:
+Aether Daily is a newspaper-style AI digest. When an X API token is configured, editions can be sourced from X; otherwise they are built from official public feeds and APIs. The live edition is published on **GitHub Pages** and refreshes every 24 hours. You can use it on iPhone in two ways:
 
 | Method | Requires | Best for |
 |--------|----------|----------|
@@ -46,7 +46,7 @@ This installs the GitHub Pages site as a full-screen app on your iPhone. No Mac 
 
 - **Pull down or hard-refresh** if you want the latest edition after midnight UTC. The site cache-busts the feed automatically.
 - A **NEW EDITION** badge appears the first time you open a new daily session.
-- Tap any story to read it, then **VIEW POST ON X** to open the source on X.
+- Tap any story to read it, then **VIEW SOURCE** or **VIEW POST ON X** to open the original link.
 - Category pages sort stories by impressions (views).
 
 ---
@@ -170,7 +170,7 @@ When the app loads, confirm:
 | What | How |
 |------|-----|
 | **Automatic updates** | GitHub Actions runs daily at 00:00 UTC and commits a new `data/articles.json` |
-| **Manual refresh** | Repo maintainers can run `node scripts/refresh-articles.mjs --force --allow-fallback`. `X_BEARER_TOKEN` is optional; without it the pipeline uses the keyless RSS fallback. |
+| **Manual refresh** | Repo maintainers can run `node scripts/refresh-articles.mjs --force --allow-fallback`. `X_BEARER_TOKEN` is optional; without it the pipeline uses official public feeds and APIs. |
 | **24-hour window** | Only posts from the last 24 hours are included (see `data/category-queries.json`) |
 
 PWA users get updates on next visit. Native app users should refetch the feed URL on launch or pull-to-refresh.

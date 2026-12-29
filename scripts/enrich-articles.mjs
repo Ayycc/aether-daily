@@ -23,13 +23,20 @@ export function enrichArticle(article) {
   const impressions = cleaned.impressions ?? 0;
   const publishedAt = resolvePublishedAt(cleaned);
   const category = stripHtml(cleaned.category);
+  const sourceName = stripHtml(cleaned.sourceName);
+  const engagementLabel =
+    sourceName === 'Hacker News'
+      ? `${formatImpressions(impressions)} points on Hacker News`
+      : sourceName
+        ? sourceName
+        : `${formatImpressions(impressions)} views on X`;
 
   return {
     ...cleaned,
     headline: stripHtml(headline),
     subheadline:
       stripHtml(cleaned.subheadline) ||
-      `${formatImpressions(impressions)} views on X • ${category}`,
+      `${engagementLabel} • ${category}`,
     summary: stripHtml(summary),
     publishedAt: publishedAt ?? cleaned.publishedAt ?? null,
   };

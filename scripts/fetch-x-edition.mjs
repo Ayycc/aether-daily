@@ -7,7 +7,7 @@ import { getEditionWindow, isWithinEditionWindow } from './session-utils.mjs';
 import { resolvePublishedAt, tweetIdFromUrl } from './tweet-date-utils.mjs';
 import { stripHtml } from './sanitize-text.mjs';
 import { sanitizeXUsername } from './x-url-utils.mjs';
-import { fetchEditionFromRss } from './fetch-rss-edition.mjs';
+import { fetchEditionFromPublicSources } from './fetch-public-edition.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -351,27 +351,27 @@ export async function fetchEdition(options = {}) {
       if (!allowFallback) {
         throw new Error(incomplete);
       }
-      console.warn(`[fetch-x-edition] ${incomplete} Using keyless RSS fallback.`);
+      console.warn(`[fetch-x-edition] ${incomplete} Using keyless public-source fallback.`);
     } catch (error) {
       if (!allowFallback) {
         throw error;
       }
-      console.warn(`[fetch-x-edition] Live X API unavailable (${error.message}). Using keyless RSS fallback.`);
+      console.warn(`[fetch-x-edition] Live X API unavailable (${error.message}). Using keyless public-source fallback.`);
     }
   } else if (!allowFallback) {
     throw new Error('X_BEARER_TOKEN is required for live X edition fetch.');
   } else {
-    console.warn('[fetch-x-edition] X_BEARER_TOKEN is not set. Using keyless RSS fallback.');
+    console.warn('[fetch-x-edition] X_BEARER_TOKEN is not set. Using keyless public-source fallback.');
   }
 
   try {
-    const rss = await fetchEditionFromRss({ ...options, now, window });
-    return { ...rss, source: 'nitter-rss' };
+    const publicEdition = await fetchEditionFromPublicSources({ ...options, now, window });
+    return { ...publicEdition, source: 'public-feeds' };
   } catch (error) {
     if (!allowSeedFallback) {
       throw error;
     }
-    console.warn(`[fetch-x-edition] RSS fallback unavailable (${error.message}). Using seed fallback.`);
+    console.warn(`[fetch-x-edition] Public-source fallback unavailable (${error.message}). Using seed fallback.`);
   }
 
   const fallback = buildFallbackEdition(now, window);

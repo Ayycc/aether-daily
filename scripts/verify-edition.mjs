@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCategoryConfig } from './fetch-x-edition.mjs';
 import { getEditionWindow, isWithinEditionWindow, sessionIdForNow } from './session-utils.mjs';
 import { resolvePublishedAt } from './tweet-date-utils.mjs';
+import { isAllowedStoryUrl, sanitizeXUrl } from './x-url-utils.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FEED_PATH = join(__dirname, '..', 'data', 'articles.json');
@@ -42,8 +43,16 @@ export function verifyEdition(feed, options = {}) {
       errors.push(`Article ${article.id} is missing required fields.`);
     }
 
-    if ((feed.source === 'x-api' || feed.source === 'nitter-rss') && article.xLinkType !== 'post') {
-      errors.push(`Article ${article.id} must link to a post when source is ${feed.source}.`);
+    if (!isAllowedStoryUrl(article.xURL)) {
+      errors.push(`Article ${article.id} has an invalid story URL.`);
+    }
+
+    if (feed.source === 'x-api' && (article.xLinkType !== 'post' || !sanitizeXUrl(article.xURL))) {
+      errors.push(`Article ${article.id} must link to an X post when source is x-api.`);
+    }
+
+    if (feed.source === 'public-feeds' && article.xLinkType !== 'source') {
+      errors.push(`Article ${article.id} must use a source link when source is public-feeds.`);
     }
 
     if (options.requireFresh) {
@@ -57,11 +66,12 @@ export function verifyEdition(feed, options = {}) {
       }
     }
 
-    if (article.tweetId) {
-      if (tweetIds.has(article.tweetId)) {
-        errors.push(`Duplicate tweetId ${article.tweetId}.`);
+    const uniqueId = article.tweetId ?? article.storyId ?? article.xURL;
+    if (uniqueId) {
+      if (tweetIds.has(uniqueId)) {
+        errors.push(`Duplicate story id ${uniqueId}.`);
       }
-      tweetIds.add(article.tweetId);
+      tweetIds.add(uniqueId);
     }
   }
 

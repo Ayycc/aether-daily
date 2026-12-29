@@ -9,7 +9,7 @@ metadata:
 
 # /loop — Daily X Edition
 
-Every 24 hours, publish a **new session** of Aether Daily: 25 articles (5 per category) sourced from X within the **last 24 hours**, ranked by impressions.
+Every 24 hours, publish a **new session** of Aether Daily: 25 articles (5 per category) from the **last 24 hours**. Use the official X API when `X_BEARER_TOKEN` is set; otherwise use official public feeds and APIs.
 
 ## When to Use
 
@@ -20,7 +20,7 @@ Every 24 hours, publish a **new session** of Aether Daily: 25 articles (5 per ca
 ## Quick Start
 
 ```bash
-# Publish today's edition (X API when X_BEARER_TOKEN is set, otherwise keyless RSS)
+# Publish today's edition (X API when X_BEARER_TOKEN is set, otherwise official public sources)
 node scripts/refresh-articles.mjs --allow-fallback
 
 # Force rebuild even if today's session exists
@@ -79,7 +79,7 @@ When `/loop` is invoked:
 3. Run `node scripts/verify-edition.mjs --require-fresh` — must pass
 4. Confirm every article has `publishedAt` within the edition window
 5. Confirm logs show stale posts filtered (e.g. `47 fetched → 12 within 24h → 5 selected`)
-6. Run `node scripts/check-x-urls.mjs` when articles use live post URLs
+6. Run `node scripts/check-x-urls.mjs` to verify each story URL
 7. Commit `data/articles.json`, `data/sessions/*`, and `loop/state.md`
 8. Push so the PWA loads the new session on next visit
 
@@ -97,7 +97,7 @@ Expected: today's `sessionId`, 25 articles, all `publishedAt` within 24h, exactl
 
 GitHub Actions runs at **00:00 UTC** via `.github/workflows/daily-article-refresh.yml`.
 
-`X_BEARER_TOKEN` is optional. When it is missing or the X API cannot fill an edition, production uses the keyless RSS fallback in `scripts/fetch-rss-edition.mjs`. Seed data is not used for live editions.
+`X_BEARER_TOKEN` is optional. When it is missing or the X API cannot fill an edition, production uses the keyless public-source fallback in `scripts/fetch-public-edition.mjs`. Seed data is not used for live editions.
 
 ## User Experience
 

@@ -23,12 +23,12 @@ Regenerate the feed with:
 ```bash
 node scripts/refresh-articles.mjs --force --allow-fallback
 ```
-If `X_BEARER_TOKEN` is unset, the pipeline uses a keyless public RSS fallback (`scripts/fetch-rss-edition.mjs`) and still requires posts from the last 24 hours. Seed fallback is opt-in via `--allow-seed-fallback` and fails once seed dates leave the edition window.
+If `X_BEARER_TOKEN` is unset, the pipeline uses a keyless fallback from official public sources (`scripts/fetch-public-edition.mjs`) and still requires stories from the last 24 hours. Seed fallback is opt-in via `--allow-seed-fallback` and fails once seed dates leave the edition window.
 
 Validation scripts work against the already-committed data and are safe to run:
 ```bash
 node scripts/verify-edition.mjs      # validates shape/window of data/articles.json
-node scripts/check-x-urls.mjs        # makes live network calls to verify each article's X URL
+node scripts/check-x-urls.mjs        # makes live network calls to verify each article's story URL
 ```
 
 See `.cursor/skills/loop/SKILL.md` and `instructions.md` for full pipeline/app details; `.github/workflows/daily-article-refresh.yml` is the production daily cron.

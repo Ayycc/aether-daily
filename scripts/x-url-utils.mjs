@@ -64,6 +64,50 @@ export function isAllowedXUrl(url) {
   return sanitizeXUrl(url) !== null;
 }
 
+function isPrivateHostname(hostname) {
+  const host = hostname.toLowerCase();
+  return (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)
+  );
+}
+
+/** Returns a safe public https URL, or null if the URL is not usable as a story link. */
+export function sanitizeStoryUrl(url) {
+  if (!url || typeof url !== 'string') {
+    return null;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return null;
+  }
+
+  if (parsed.username || parsed.password || (parsed.port && parsed.port !== '443')) {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (!host || isPrivateHostname(host) || host.includes(' ')) {
+    return null;
+  }
+
+  return parsed.toString();
+}
+
+export function isAllowedStoryUrl(url) {
+  return sanitizeStoryUrl(url) !== null;
+}
+
 export function sanitizeXUsername(handleOrUsername) {
   const raw = String(handleOrUsername ?? '')
     .replace(/^@/, '')
@@ -85,6 +129,11 @@ export function profileUrlFromHandle(handle) {
 }
 
 export function resolveArticleXLink(article) {
+  const storyUrl = sanitizeStoryUrl(article.xURL);
+  if (storyUrl && !sanitizeXUrl(storyUrl)) {
+    return { xURL: storyUrl, xLinkType: article.xLinkType ?? 'source' };
+  }
+
   if (article.tweetId && article.xURL && !isPlaceholderXUrl(article.xURL)) {
     const safe = sanitizeXUrl(article.xURL);
     if (safe) {
@@ -101,9 +150,9 @@ export function resolveArticleXLink(article) {
   }
 
   if (article.xURL && !isPlaceholderXUrl(article.xURL)) {
-    const safe = sanitizeXUrl(article.xURL);
+    const safe = sanitizeXUrl(article.xURL) ?? sanitizeStoryUrl(article.xURL);
     if (safe) {
-      return { xURL: safe, xLinkType: article.xLinkType ?? 'post' };
+      return { xURL: safe, xLinkType: article.xLinkType ?? (sanitizeXUrl(safe) ? 'post' : 'source') };
     }
   }
 
@@ -116,6 +165,43 @@ export function resolveArticleXLink(article) {
     xURL: profileUrlFromHandle(article.handle),
     xLinkType: 'profile',
   };
+}
+
+export async function checkStoryUrl(url) {
+  const safeUrl = sanitizeStoryUrl(url);
+  if (!safeUrl) {
+    return { ok: false, error: 'URL must be a public https link.' };
+  }
+
+  try {
+    const response = await fetch(safeUrl, {
+      redirect: 'follow',
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AetherDaily/1.0)' },
+    });
+
+    const finalUrl = sanitizeStoryUrl(response.url);
+    if (!finalUrl) {
+      return { ok: false, status: response.status, error: 'Redirect left public https URLs.' };
+    }
+
+    const reachable = response.ok || [401, 403, 405, 429].includes(response.status);
+    if (!reachable) {
+      return { ok: false, status: response.status, error: `Unexpected status ${response.status}.` };
+    }
+
+    if (sanitizeXUrl(finalUrl)) {
+      const html = await response.text();
+      const broken =
+        /Nothing to see here|This Post was deleted|This account doesn't exist|Account suspended|page doesn't exist/i.test(
+          html
+        );
+      return { ok: !broken, status: response.status, broken };
+    }
+
+    return { ok: true, status: response.status, broken: false };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
 }
 
 export async function checkXUrl(url) {

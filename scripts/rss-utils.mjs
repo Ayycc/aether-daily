@@ -1,4 +1,5 @@
 const ITEM_RE = /<item\b[^>]*>([\s\S]*?)<\/item>/gi;
+const ENTRY_RE = /<entry\b[^>]*>([\s\S]*?)<\/entry>/gi;
 
 export function decodeXmlEntities(value) {
   return String(value ?? '')
@@ -17,6 +18,14 @@ function tagValue(block, tag) {
   return match ? decodeXmlEntities(match[1]).trim() : '';
 }
 
+function atomLink(block) {
+  const hrefMatch = block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/i);
+  if (hrefMatch) {
+    return decodeXmlEntities(hrefMatch[1]).trim();
+  }
+  return tagValue(block, 'link') || tagValue(block, 'id');
+}
+
 export function parseRssItems(xml) {
   const items = [];
   const source = String(xml ?? '');
@@ -24,8 +33,8 @@ export function parseRssItems(xml) {
   for (const match of source.matchAll(ITEM_RE)) {
     const block = match[1];
     const title = tagValue(block, 'title');
-    const description = tagValue(block, 'description');
-    const pubDate = tagValue(block, 'pubDate');
+    const description = tagValue(block, 'description') || tagValue(block, 'content:encoded');
+    const pubDate = tagValue(block, 'pubDate') || tagValue(block, 'dc:date');
     const guid = tagValue(block, 'guid');
     const link = tagValue(block, 'link');
     const creator = tagValue(block, 'dc:creator');
@@ -39,6 +48,29 @@ export function parseRssItems(xml) {
       link,
       creator,
       tweetId,
+    });
+  }
+
+  if (items.length) {
+    return items;
+  }
+
+  for (const match of source.matchAll(ENTRY_RE)) {
+    const block = match[1];
+    const title = tagValue(block, 'title');
+    const description = tagValue(block, 'summary') || tagValue(block, 'content');
+    const pubDate = tagValue(block, 'published') || tagValue(block, 'updated');
+    const guid = tagValue(block, 'id');
+    const link = atomLink(block);
+
+    items.push({
+      title,
+      description,
+      pubDate,
+      guid,
+      link,
+      creator: tagValue(block, 'name'),
+      tweetId: null,
     });
   }
 

@@ -22,7 +22,7 @@ export function publishedAtFromTweetId(tweetId) {
 }
 
 export function resolvePublishedAt(article) {
-  const tweetId = article.tweetId ?? tweetIdFromUrl(article.xURL);
+  const tweetId = article.tweetId ?? (article.xLinkType === 'source' ? null : tweetIdFromUrl(article.xURL));
   const fromTweetId = publishedAtFromTweetId(tweetId);
   if (fromTweetId) {
     return fromTweetId;
