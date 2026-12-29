@@ -20,7 +20,7 @@ Every 24 hours, publish a **new session** of Aether Daily: 25 articles (5 per ca
 ## Quick Start
 
 ```bash
-# Publish today's edition (uses X API when X_BEARER_TOKEN is set)
+# Publish today's edition (X API when X_BEARER_TOKEN is set, otherwise keyless RSS)
 node scripts/refresh-articles.mjs --allow-fallback
 
 # Force rebuild even if today's session exists
@@ -97,7 +97,7 @@ Expected: today's `sessionId`, 25 articles, all `publishedAt` within 24h, exactl
 
 GitHub Actions runs at **00:00 UTC** via `.github/workflows/daily-article-refresh.yml`.
 
-Set `X_BEARER_TOKEN` in GitHub repository secrets. Production does **not** use `--allow-fallback`.
+`X_BEARER_TOKEN` is optional. When it is missing or the X API cannot fill an edition, production uses the keyless RSS fallback in `scripts/fetch-rss-edition.mjs`. Seed data is not used for live editions.
 
 ## User Experience
 

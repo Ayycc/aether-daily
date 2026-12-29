@@ -25,7 +25,7 @@ jobs:
           X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
           LOOP_TIMEZONE: UTC
         run: |
-          node scripts/refresh-articles.mjs
+          node scripts/refresh-articles.mjs --allow-fallback
           node scripts/verify-edition.mjs --require-fresh
           node scripts/check-x-urls.mjs
 

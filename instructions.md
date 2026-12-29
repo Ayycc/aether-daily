@@ -170,7 +170,7 @@ When the app loads, confirm:
 | What | How |
 |------|-----|
 | **Automatic updates** | GitHub Actions runs daily at 00:00 UTC and commits a new `data/articles.json` |
-| **Manual refresh** | Repo maintainers can run `node scripts/refresh-articles.mjs --force` (requires `X_BEARER_TOKEN` for live X search) |
+| **Manual refresh** | Repo maintainers can run `node scripts/refresh-articles.mjs --force --allow-fallback`. `X_BEARER_TOKEN` is optional; without it the pipeline uses the keyless RSS fallback. |
 | **24-hour window** | Only posts from the last 24 hours are included (see `data/category-queries.json`) |
 
 PWA users get updates on next visit. Native app users should refetch the feed URL on launch or pull-to-refresh.

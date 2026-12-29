@@ -42,8 +42,8 @@ export function verifyEdition(feed, options = {}) {
       errors.push(`Article ${article.id} is missing required fields.`);
     }
 
-    if (feed.source === 'x-api' && article.xLinkType !== 'post') {
-      errors.push(`Article ${article.id} must link to a post when source is x-api.`);
+    if ((feed.source === 'x-api' || feed.source === 'nitter-rss') && article.xLinkType !== 'post') {
+      errors.push(`Article ${article.id} must link to a post when source is ${feed.source}.`);
     }
 
     if (options.requireFresh) {

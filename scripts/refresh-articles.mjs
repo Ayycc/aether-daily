@@ -18,13 +18,11 @@ const DATA_PATH = join(ROOT, 'data', 'articles.json');
 const STATE_PATH = join(ROOT, 'loop', 'state.md');
 
 function parseArgs(argv) {
-  const allowFallbackFlag = argv.includes('--allow-fallback');
-  const hasExplicitFallback = argv.some((arg) => arg === '--allow-fallback' || arg === '--no-fallback');
-
   return {
     force: argv.includes('--force'),
     dryRun: argv.includes('--dry-run'),
-    allowFallback: allowFallbackFlag || (!process.env.X_BEARER_TOKEN && !argv.includes('--no-fallback')),
+    allowFallback: !argv.includes('--no-fallback'),
+    allowSeedFallback: argv.includes('--allow-seed-fallback'),
     requireFresh: !argv.includes('--no-require-fresh'),
   };
 }
@@ -75,7 +73,13 @@ function formatCategoryStats(stats) {
 }
 
 export async function refreshArticles(options = {}) {
-  const { force = false, dryRun = false, allowFallback = false, requireFresh = true } = options;
+  const {
+    force = false,
+    dryRun = false,
+    allowFallback = true,
+    allowSeedFallback = false,
+    requireFresh = true,
+  } = options;
   const now = new Date();
   const window = getEditionWindow(now);
   const sessionMeta = getSessionMeta(now);
@@ -87,7 +91,7 @@ export async function refreshArticles(options = {}) {
     return { changed: false, feed, message };
   }
 
-  const editionResult = await fetchEdition({ allowFallback, now, window });
+  const editionResult = await fetchEdition({ allowFallback, allowSeedFallback, now, window });
   let articles = editionResult.articles;
   const source = editionResult.source;
 
