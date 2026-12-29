@@ -1,4 +1,4 @@
-name: Daily X edition
+name: Daily edition
 
 on:
   schedule:
@@ -20,12 +20,12 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Build daily X edition
+      - name: Build daily edition
         env:
           X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
           LOOP_TIMEZONE: UTC
         run: |
-          node scripts/refresh-articles.mjs
+          node scripts/refresh-articles.mjs --allow-fallback
           node scripts/verify-edition.mjs --require-fresh
           node scripts/check-x-urls.mjs
 
@@ -38,5 +38,5 @@ jobs:
             echo "No article changes to commit."
             exit 0
           fi
-          git commit -m "chore: publish Aether Daily X edition [session $(node -p "require('./data/articles.json').sessionId")]"
+          git commit -m "chore: publish Aether Daily edition [session $(node -p "require('./data/articles.json').sessionId")]"
           git push

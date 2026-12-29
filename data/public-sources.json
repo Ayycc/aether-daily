@@ -1,0 +1,138 @@
+{
+  "feeds": [
+    {
+      "id": "openai-news",
+      "name": "OpenAI",
+      "url": "https://openai.com/news/rss.xml",
+      "category": "MODELS"
+    },
+    {
+      "id": "google-ai",
+      "name": "Google AI",
+      "url": "https://blog.google/technology/ai/rss/",
+      "category": "MODELS"
+    },
+    {
+      "id": "deepmind",
+      "name": "Google DeepMind",
+      "url": "https://deepmind.google/blog/rss.xml",
+      "category": "RESEARCH"
+    },
+    {
+      "id": "google-research",
+      "name": "Google Research",
+      "url": "https://research.google/blog/rss/",
+      "category": "RESEARCH"
+    },
+    {
+      "id": "huggingface-blog",
+      "name": "Hugging Face",
+      "url": "https://huggingface.co/blog/feed.xml",
+      "category": "COMMUNITY"
+    },
+    {
+      "id": "pytorch-blog",
+      "name": "PyTorch",
+      "url": "https://pytorch.org/blog/feed.xml",
+      "category": "TOOLS"
+    },
+    {
+      "id": "nvidia-blog",
+      "name": "NVIDIA",
+      "url": "https://blogs.nvidia.com/feed/",
+      "category": "MODELS"
+    },
+    {
+      "id": "microsoft-research",
+      "name": "Microsoft Research",
+      "url": "https://www.microsoft.com/en-us/research/feed/",
+      "category": "RESEARCH"
+    },
+    {
+      "id": "aws-ml",
+      "name": "AWS Machine Learning",
+      "url": "https://aws.amazon.com/blogs/machine-learning/feed/",
+      "category": "TOOLS"
+    },
+    {
+      "id": "github-blog",
+      "name": "GitHub Blog",
+      "url": "https://github.blog/feed/",
+      "category": "TOOLS"
+    },
+    {
+      "id": "apple-ml",
+      "name": "Apple Machine Learning",
+      "url": "https://machinelearning.apple.com/rss.xml",
+      "category": "RESEARCH"
+    },
+    {
+      "id": "bair",
+      "name": "BAIR",
+      "url": "https://bair.berkeley.edu/blog/feed.xml",
+      "category": "RESEARCH"
+    },
+    {
+      "id": "mit-ai-news",
+      "name": "MIT News",
+      "url": "https://news.mit.edu/rss/topic/artificial-intelligence2",
+      "category": "RESEARCH"
+    }
+  ],
+  "arxiv": {
+    "name": "arXiv",
+    "url": "https://export.arxiv.org/api/query?search_query=cat:cs.AI+OR+cat:cs.LG+OR+cat:cs.CL+OR+cat:cs.MA&sortBy=submittedDate&sortOrder=descending&max_results=60",
+    "category": "RESEARCH"
+  },
+  "hackerNews": {
+    "name": "Hacker News",
+    "endpoints": [
+      "https://hacker-news.firebaseio.com/v0/topstories.json",
+      "https://hacker-news.firebaseio.com/v0/newstories.json",
+      "https://hacker-news.firebaseio.com/v0/beststories.json"
+    ],
+    "itemUrl": "https://hacker-news.firebaseio.com/v0/item/{id}.json",
+    "discussionUrl": "https://news.ycombinator.com/item?id={id}",
+    "maxIdsPerList": 80
+  },
+  "githubReleases": [
+    "huggingface/transformers",
+    "pytorch/pytorch",
+    "vllm-project/vllm",
+    "langchain-ai/langchain",
+    "ollama/ollama",
+    "microsoft/onnxruntime",
+    "ggerganov/llama.cpp",
+    "openai/openai-python",
+    "anthropics/anthropic-sdk-python",
+    "google/gemma.cpp"
+  ],
+  "categoryKeywords": {
+    "MODELS": ["model", "gpt", "claude", "gemini", "llama", "grok", "llm", "weights", "openai", "anthropic", "mistral", "qwen"],
+    "TOOLS": ["cursor", "copilot", "sdk", "api", "cli", "release", "pytorch", "inference", "github", "tool", "ide"],
+    "RESEARCH": ["paper", "arxiv", "benchmark", "research", "eval", "dataset", "study", "proof"],
+    "AGENTS": ["agent", "agents", "agentic", "orchestration", "mcp", "computer use", "autonomous"],
+    "COMMUNITY": ["open source", "opensource", "hugging face", "community", "github", "show hn"]
+  },
+  "aiKeywords": [
+    "ai",
+    "llm",
+    "gpt",
+    "claude",
+    "gemini",
+    "openai",
+    "anthropic",
+    "model",
+    "agent",
+    "agents",
+    "hugging face",
+    "neural",
+    "transformer",
+    "arxiv",
+    "pytorch",
+    "machine learning",
+    "deepmind",
+    "mistral",
+    "llama"
+  ]
+}

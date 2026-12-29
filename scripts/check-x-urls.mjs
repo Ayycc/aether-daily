@@ -3,7 +3,11 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkXUrl, isAllowedXUrl, isPlaceholderXUrl } from './x-url-utils.mjs';
+import {
+  checkStoryUrl,
+  isAllowedStoryUrl,
+  isPlaceholderXUrl,
+} from './x-url-utils.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_PATH = join(__dirname, '..', 'data', 'articles.json');
@@ -14,14 +18,14 @@ async function main() {
 
   for (const article of feed.articles) {
     const placeholder = isPlaceholderXUrl(article.xURL);
-    const allowed = isAllowedXUrl(article.xURL);
+    const allowed = isAllowedStoryUrl(article.xURL);
     let check = { ok: false, skipped: true };
 
     if (!placeholder && article.xURL && allowed) {
-      check = await checkXUrl(article.xURL);
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      check = await checkStoryUrl(article.xURL);
+      await new Promise((resolve) => setTimeout(resolve, 250));
     } else if (!placeholder && article.xURL && !allowed) {
-      check = { ok: false, skipped: false, error: 'URL host/scheme is not allowlisted.' };
+      check = { ok: false, skipped: false, error: 'URL must be a public https link.' };
     }
 
     results.push({

@@ -7,6 +7,7 @@ import { getEditionWindow, isWithinEditionWindow } from './session-utils.mjs';
 import { resolvePublishedAt, tweetIdFromUrl } from './tweet-date-utils.mjs';
 import { stripHtml } from './sanitize-text.mjs';
 import { sanitizeXUsername } from './x-url-utils.mjs';
+import { fetchEditionFromPublicSources } from './fetch-public-edition.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -328,23 +329,49 @@ export function buildFallbackEdition(now = new Date(), window = getEditionWindow
   return { articles, stats, window };
 }
 
+function expectedArticleCount() {
+  const config = loadCategoryConfig();
+  return Object.keys(config.categories).length * (config.articlesPerCategory ?? 5);
+}
+
 export async function fetchEdition(options = {}) {
   const allowFallback = options.allowFallback ?? false;
+  const allowSeedFallback = options.allowSeedFallback ?? false;
   const now = options.now ?? new Date();
   const window = options.window ?? getEditionWindow(now);
+  const needed = expectedArticleCount();
 
   if (process.env.X_BEARER_TOKEN) {
     try {
       const result = await fetchEditionFromX({ ...options, now, window });
-      return { ...result, source: 'x-api' };
+      if (result.articles.length >= needed) {
+        return { ...result, source: 'x-api' };
+      }
+      const incomplete = `X API returned ${result.articles.length}/${needed} articles.`;
+      if (!allowFallback) {
+        throw new Error(incomplete);
+      }
+      console.warn(`[fetch-x-edition] ${incomplete} Using keyless public-source fallback.`);
     } catch (error) {
       if (!allowFallback) {
         throw error;
       }
-      console.warn(`[fetch-x-edition] Live fetch unavailable (${error.message}). Using seed fallback.`);
+      console.warn(`[fetch-x-edition] Live X API unavailable (${error.message}). Using keyless public-source fallback.`);
     }
   } else if (!allowFallback) {
     throw new Error('X_BEARER_TOKEN is required for live X edition fetch.');
+  } else {
+    console.warn('[fetch-x-edition] X_BEARER_TOKEN is not set. Using keyless public-source fallback.');
+  }
+
+  try {
+    const publicEdition = await fetchEditionFromPublicSources({ ...options, now, window });
+    return { ...publicEdition, source: 'public-feeds' };
+  } catch (error) {
+    if (!allowSeedFallback) {
+      throw error;
+    }
+    console.warn(`[fetch-x-edition] Public-source fallback unavailable (${error.message}). Using seed fallback.`);
   }
 
   const fallback = buildFallbackEdition(now, window);

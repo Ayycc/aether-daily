@@ -12,3 +12,4 @@ Append-only log of article refresh runs.
 [2026-07-05T03:35:45.065Z] Published session 2026-07-05 edition 293 (seed-fallback). Hero: "OpenAI Unveils GPT-5.6 Family: Sol, Terra & Luna" (11936100 views, MODELS).
 [2026-07-05T03:47:37.774Z] Published session 2026-07-05 edition 294 (seed-fallback). Hero: "OpenAI Unveils GPT-5.6 Family: Sol, Terra & Luna" (11936100 views, MODELS).
 [2026-07-05T03:48:17.988Z] Published session 2026-07-05 edition 295 (seed-fallback). Hero: "OpenAI Unveils GPT-5.6 Family: Sol, Terra & Luna" (11936100 views, MODELS).
+[2026-12-29T23:49:21.533Z] Published session 2026-12-29 edition 300 (public-feeds). Hero: "Removing a fraud prevention test from Claude" (1084 views, MODELS). MODELS: 50 fetched → 27 within 24h → 5 selected; TOOLS: 50 fetched → 8 within 24h → 5 selected; RESEARCH: 50 fetched → 1 within 24h → 5 selected; AGENTS: 50 fetched → 5 within 24h → 5 selected; COMMUNITY: 50 fetched → 9 within 24h → 5 selected.
