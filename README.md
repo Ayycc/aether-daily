@@ -49,7 +49,7 @@ Node 22 is enough for the pipeline. The scripts use Node builtins and `fetch` on
 
 | Piece | What it does |
 | --- | --- |
-| [`.github/workflows/daily-article-refresh.yml`](.github/workflows/daily-article-refresh.yml) | Scheduled and manual refresh |
+| [`.github/workflows/daily-edition.yml`](.github/workflows/daily-edition.yml) | Scheduled and manual refresh |
 | [`scripts/refresh-articles.mjs`](scripts/refresh-articles.mjs) | Builds and writes the edition |
 | [`scripts/fetch-x-edition.mjs`](scripts/fetch-x-edition.mjs) | Official X API fetch, with public-source fallback |
 | [`scripts/fetch-public-edition.mjs`](scripts/fetch-public-edition.mjs) | Keyless fallback from official public feeds and APIs |
@@ -57,7 +57,7 @@ Node 22 is enough for the pipeline. The scripts use Node builtins and `fetch` on
 
 `X_BEARER_TOKEN` is optional. Add it under **Settings → Secrets and variables → Actions** if you want official X API search. The daily job can still publish without it.
 
-If GitHub has disabled **Daily X edition** after a long idle period, re-enable it on the Actions tab, then run **Daily X edition** once with **Run workflow**. After that, the 00:00 UTC schedule continues on its own.
+The daily job lives in `.github/workflows/daily-edition.yml`. It runs at 00:00 UTC and can also be started with **Run workflow**. After the first merge of this file, GitHub registers it as a new workflow.
 
 ## Other docs
 

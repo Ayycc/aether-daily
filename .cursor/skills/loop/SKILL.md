@@ -95,7 +95,7 @@ Expected: today's `sessionId`, 25 articles, all `publishedAt` within 24h, exactl
 
 ## Production Schedule
 
-GitHub Actions runs at **00:00 UTC** via `.github/workflows/daily-article-refresh.yml`.
+GitHub Actions runs at **00:00 UTC** via `.github/workflows/daily-edition.yml`.
 
 `X_BEARER_TOKEN` is optional. When it is missing or the X API cannot fill an edition, production uses the keyless public-source fallback in `scripts/fetch-public-edition.mjs`. Seed data is not used for live editions.
 

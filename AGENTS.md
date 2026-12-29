@@ -31,4 +31,4 @@ node scripts/verify-edition.mjs      # validates shape/window of data/articles.j
 node scripts/check-x-urls.mjs        # makes live network calls to verify each article's story URL
 ```
 
-See `.cursor/skills/loop/SKILL.md` and `instructions.md` for full pipeline/app details; `.github/workflows/daily-article-refresh.yml` is the production daily cron.
+See `.cursor/skills/loop/SKILL.md` and `instructions.md` for full pipeline/app details; `.github/workflows/daily-edition.yml` is the production daily cron.
